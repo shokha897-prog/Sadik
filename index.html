@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мамино счастье — Посещаемость и Оплата</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div class="max-w-5xl mx-auto p-4 sm:p-6">
+    <!-- Шапка -->
+    <header class="bg-white rounded-2xl shadow-sm p-5 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border border-slate-100">
+      <div>
+        <h1 class="text-2xl font-bold text-rose-600">🌸 Мамино счастье</h1>
+        <p class="text-sm text-slate-500">Система переклички, контроля оплаты и Telegram-рассылки</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <div>
+          <label class="block text-xs text-slate-400">Дата переклички</label>
+          <input type="date" id="dateInput" class="border rounded-lg px-3 py-1.5 text-sm bg-slate-50" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400">Месяц оплаты</label>
+          <input type="month" id="monthInput" class="border rounded-lg px-3 py-1.5 text-sm bg-slate-50" />
+        </div>
+      </div>
+    </header>
+
+    <!-- Карточки статистики -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <div class="text-xs text-slate-400">Всего детей</div>
+        <div id="statTotal" class="text-2xl font-bold text-slate-800 mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <div class="text-xs text-slate-400">Сегодня в саду</div>
+        <div id="statPresent" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <div class="text-xs text-slate-400">Оплатили месяц</div>
+        <div id="statPaid" class="text-2xl font-bold text-blue-600 mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <div class="text-xs text-slate-400">Не оплатили</div>
+        <div id="statUnpaid" class="text-2xl font-bold text-rose-600 mt-1">0</div>
+      </div>
+    </div>
+
+    <!-- Навигация вкладок -->
+    <div class="flex gap-2 mb-5 overflow-x-auto pb-1">
+      <button onclick="switchTab('main')" id="tab-main" class="px-4 py-2 rounded-xl font-medium text-sm bg-rose-600 text-white shadow-sm">
+        📋 Дети, Посещаемость и Оплата
+      </button>
+      <button onclick="switchTab('broadcast')" id="tab-broadcast" class="px-4 py-2 rounded-xl font-medium text-sm bg-white text-slate-600 border border-slate-200">
+        📢 Напомнить не оплатившим (1 клик)
+      </button>
+      <button onclick="switchTab('add')" id="tab-add" class="px-4 py-2 rounded-xl font-medium text-sm bg-white text-slate-600 border border-slate-200">
+        ➕ Добавить ребёнка
+      </button>
+    </div>
+
+    <!-- Вкладка 1: Список детей -->
+    <section id="view-main" class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center">
+        <div class="flex gap-2 items-center">
+          <select id="groupFilter" onchange="renderChildren()" class="border rounded-lg px-3 py-1.5 text-sm">
+            <option value="ALL">Все группы</option>
+          </select>
+          <select id="paymentFilter" onchange="renderChildren()" class="border rounded-lg px-3 py-1.5 text-sm">
+            <option value="ALL">Все по оплате</option>
+            <option value="paid">✅ Только оплатившие</option>
+            <option value="unpaid">⏳ Только не оплатившие</option>
+          </select>
+        </div>
+        <button onclick="loadData()" class="text-sm text-rose-600 hover:underline">🔄 Обновить</button>
+      </div>
+
+      <div id="childrenList" class="divide-y divide-slate-100">
+        <div class="p-8 text-center text-slate-400">Загрузка данных из Google Таблицы...</div>
+      </div>
+    </section>
+
+    <!-- Вкладка 2: Рассылка должникам в 1 клик -->
+    <section id="view-broadcast" class="hidden bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+      <h2 class="text-lg font-bold text-slate-800 mb-1">📢 Рассылка напоминания об оплате в 1 клик</h2>
+      <p class="text-sm text-slate-500 mb-4">
+        Сообщение и картинка отправятся в Telegram всем родителям, у которых за выбранный месяц (<span id="broadcastMonthLabel" class="font-semibold"></span>) не стоит отметка «Оплачено».
+        Можно использовать <code class="bg-slate-100 px-1 rounded">{name}</code> — подставится имя ребёнка.
+      </p>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-sm text-amber-800" id="debtorsPreview">
+        Подсчёт должников...
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Текст сообщения</label>
+          <textarea id="broadcastText" rows="4" class="w-full border rounded-xl p-3 text-sm focus:ring-2 focus:ring-rose-500 outline-none">Уважаемые родители ({name})! 🌸
+Напоминаем об оплате за посещение детского сада «Мамино счастье» за текущий месяц.
+Если вы уже произвели оплату, пожалуйста, сообщите воспитателю. Спасибо!</textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Картинка / открытка / реквизиты (необязательно)</label>
+          <input type="file" id="broadcastImage" accept="image/*" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-rose-50 file:text-rose-700 hover:file:bg-rose-100" />
+        </div>
+
+        <button onclick="sendBroadcast()" id="broadcastBtn" class="w-full sm:w-auto bg-rose-600 hover:bg-rose-700 text-white font-semibold px-6 py-3 rounded-xl shadow-sm transition">
+          🚀 Отправить не оплатившим в 1 клик
+        </button>
+
+        <div id="broadcastResult" class="hidden p-4 rounded-xl text-sm"></div>
+      </div>
+    </section>
+
+    <!-- Вкладка 3: Добавление ребёнка -->
+    <section id="view-add" class="hidden bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+      <h2 class="text-lg font-bold text-slate-800 mb-4">➕ Добавить ребёнка в группу</h2>
+      <form onsubmit="addChild(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ФИО ребёнка *</label>
+          <input required id="cName" placeholder="Например: Алиев Амир" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Группа *</label>
+          <input required id="cGroup" placeholder="Например: Старшая группа" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Имя родителя</label>
+          <input id="cParent" placeholder="Например: Нигора" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Телефон родителя</label>
+          <input id="cPhone" placeholder="+998 90 123 45 67" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Сумма оплаты в месяц</label>
+          <input id="cFee" placeholder="Например: 1 500 000" class="w-full border rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="sm:col-span-2">
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm">
+            Сохранить в таблицу
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <script>
+    let allChildren = [];
+
+    const today = new Date().toISOString().split('T')[0];
+    const dateInput = document.getElementById('dateInput');
+    const monthInput = document.getElementById('monthInput');
+    dateInput.value = today;
+    monthInput.value = today.slice(0, 7);
+
+    dateInput.addEventListener('change', loadData);
+    monthInput.addEventListener('change', loadData);
+
+    function switchTab(tab) {
+      ['main', 'broadcast', 'add'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        if (t === tab) {
+          btn.className = 'px-4 py-2 rounded-xl font-medium text-sm bg-rose-600 text-white shadow-sm';
+        } else {
+          btn.className = 'px-4 py-2 rounded-xl font-medium text-sm bg-white text-slate-600 border border-slate-200';
+        }
+      });
+    }
+
+    async function loadData() {
+      const date = dateInput.value;
+      const month = monthInput.value;
+      document.getElementById('broadcastMonthLabel').textContent = month;
+
+      const res = await fetch(`/api/dashboard?date=${date}&month=${month}`);
+      const data = await res.json();
+      if (data.error) {
+        alert('Ошибка загрузки: ' + data.error);
+        return;
+      }
+
+      allChildren = data.children || [];
+      updateStats();
+      updateGroupOptions();
+      renderChildren();
+    }
+
+    function updateStats() {
+      const total = allChildren.length;
+      const present = allChildren.filter(c => c.attendanceStatus === 'present').length;
+      const paid = allChildren.filter(c => c.paymentStatus === 'paid').length;
+      const unpaidChildren = allChildren.filter(c => c.paymentStatus !== 'paid');
+      const linkedUnpaid = unpaidChildren.filter(c => c.ParentChatId).length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statPresent').textContent = present;
+      document.getElementById('statPaid').textContent = paid;
+      document.getElementById('statUnpaid').textContent = unpaidChildren.length;
+
+      document.getElementById('debtorsPreview').innerHTML =
+        `Не оплатили: <b>${unpaidChildren.length}</b> чел. Из них привязаны к боту и получат сообщение: <b>${linkedUnpaid}</b> чел.`;
+    }
+
+    function updateGroupOptions() {
+      const select = document.getElementById('groupFilter');
+      const current = select.value;
+      const groups = [...new Set(allChildren.map(c => c.Group).filter(Boolean))];
+      select.innerHTML = '<option value="ALL">Все группы</option>' +
+        groups.map(g => `<option value="${g}">${g}</option>`).join('');
+      if (groups.includes(current)) select.value = current;
+    }
+
+    function renderChildren() {
+      const grp = document.getElementById('groupFilter').value;
+      const payF = document.getElementById('paymentFilter').value;
+      const container = document.getElementById('childrenList');
+
+      let filtered = allChildren;
+      if (grp !== 'ALL') filtered = filtered.filter(c => c.Group === grp);
+      if (payF === 'paid') filtered = filtered.filter(c => c.paymentStatus === 'paid');
+      if (payF === 'unpaid') filtered = filtered.filter(c => c.paymentStatus !== 'paid');
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="p-8 text-center text-slate-400">Список пуст. Добавьте детей во вкладке «➕ Добавить ребёнка».</div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => {
+        const isPresent = c.attendanceStatus === 'present';
+        const isAbsent = c.attendanceStatus === 'absent';
+        const isPaid = c.paymentStatus === 'paid';
+
+        return `
+          <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50">
+            <div>
+              <div class="font-semibold text-slate-800 flex items-center gap-2">
+                ${c.FullName}
+                <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${c.Group}</span>
+                ${c.ParentChatId
+                  ? '<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">🔗 TG привязан</span>'
+                  : '<span class="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700">Без TG</span>'}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">
+                Родитель: ${c.ParentName || '—'} ${c.ParentPhone ? '(' + c.ParentPhone + ')' : ''}
+                ${c.MonthlyFee ? ' • Оплата: ' + c.MonthlyFee : ''}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Кнопки посещаемости -->
+              <button onclick="setAttendance('${c.ID}', 'present')"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium border ${isPresent ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'}">
+                ✅ Был
+              </button>
+              <button onclick="setAttendance('${c.ID}', 'absent')"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium border ${isAbsent ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-200'}">
+                ❌ Нет
+              </button>
+
+              <!-- Переключатель оплаты -->
+              <button onclick="togglePayment('${c.ID}', '${isPaid ? 'unpaid' : 'paid'}')"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition ${isPaid
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'}">
+                ${isPaid ? '💳 Оплачено' : '⏳ Не оплачено (отметить)'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function setAttendance(childId, status) {
+      await fetch('/api/attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ childId, date: dateInput.value, status })
+      });
+      loadData();
+    }
+
+    async function togglePayment(childId, status) {
+      await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ childId, month: monthInput.value, status })
+      });
+      loadData();
+    }
+
+    async function addChild(e) {
+      e.preventDefault();
+      const body = {
+        fullName: document.getElementById('cName').value,
+        group: document.getElementById('cGroup').value,
+        parentName: document.getElementById('cParent').value,
+        parentPhone: document.getElementById('cPhone').value,
+        monthlyFee: document.getElementById('cFee').value
+      };
+      const res = await fetch('/api/children', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (res.ok) {
+        e.target.reset();
+        switchTab('main');
+        loadData();
+      }
+    }
+
+    async function sendBroadcast() {
+      const btn = document.getElementById('broadcastBtn');
+      const resBox = document.getElementById('broadcastResult');
+      btn.disabled = true;
+      btn.textContent = '⏳ Отправка сообщений...';
+
+      const formData = new FormData();
+      formData.append('month', monthInput.value);
+      formData.append('text', document.getElementById('broadcastText').value);
+      const fileInput = document.getElementById('broadcastImage');
+      if (fileInput.files.length > 0) {
+        formData.append('image', fileInput.files[0]);
+      }
+
+      try {
+        const res = await fetch('/api/broadcast-debtors', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        resBox.classList.remove('hidden');
+        if (data.error) {
+          resBox.className = 'p-4 rounded-xl text-sm bg-rose-50 text-rose-700';
+          resBox.textContent = 'Ошибка: ' + data.error;
+        } else {
+          resBox.className = 'p-4 rounded-xl text-sm bg-emerald-50 text-emerald-800';
+          resBox.innerHTML = `✅ <b>Рассылка выполнена!</b><br>Всего должников: ${data.totalDebtors}<br>Отправлено в Telegram: <b>${data.sent}</b><br>Без привязки к боту: ${data.skipped}`;
+        }
+      } catch (err) {
+        alert('Ошибка сети: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Отправить не оплатившим в 1 клик';
+      }
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
