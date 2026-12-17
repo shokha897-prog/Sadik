@@ -86,8 +86,8 @@ async function notifyParentPayment(child, month = getCurrentMonthStr()) {
  * Отправляет родителям итоги переклички: «пришёл» или «не пришёл».
  * Дети без отметки пропускаются. group не указан — рассылка по всем группам.
  */
-async function sendAttendanceNotifications({ group = null, date = getTodayStr(), by = null, exceptChatId = null } = {}) {
-  const children = (await getRows('Children')).filter(c => !group || c.Group === group);
+async function sendAttendanceNotifications({ childId = null, group = null, date = getTodayStr(), by = null, exceptChatId = null } = {}) {
+  const children = (await getRows('Children')).filter(c => (!group || c.Group === group) && (!childId || c.ID === childId));
   const attendance = (await getRows('Attendance')).filter(a => a.Date === date);
   const payments = await getRows('Payments');
   const month = date.slice(0, 7);
@@ -139,6 +139,46 @@ async function sendAttendanceNotifications({ group = null, date = getTodayStr(),
     ).catch(() => {});
   }
   return result;
+}
+
+// Автоотправка через минуту после последней отметки (чтобы успеть исправить ошибку)
+const pending = new Map();
+function scheduleNotify(childId, date) {
+  if (date !== getTodayStr()) return;
+  clearTimeout(pending.get(childId));
+  pending.set(childId, setTimeout(() => {
+    pending.delete(childId);
+    sendAttendanceNotifications({ childId, date }).catch(e => console.error('[auto-notify]', e.message));
+  }, 60000));
+}
+
+// Выполнить задачу только один раз (ключ хранится в таблице и переживает перезапуск)
+async function once(key, job) {
+  if ((await getRows('Log')).some(r => r.Key === key)) return;
+  await appendRow('Log', [key, new Date().toISOString()]);
+  await job();
+}
+
+async function runSchedule() {
+  const now = new Date(Date.now() + 5 * 3600000);
+  const day = now.getUTCDate(), hour = now.getUTCHours();
+  const date = getTodayStr(), month = getCurrentMonthStr();
+  // 5-го и 10-го в 10:00–20:00 — напоминание должникам
+  if ((day === 5 || day === 10) && hour >= 10 && hour < 20) {
+    await once(`remind_${date}`, () => broadcastToDebtors({ month,
+      text: `Напоминаем об оплате за {name} за ${month}. Чек отправьте через /start → «Отправить чек».` }));
+  }
+  // Вечерний отчёт администратору (18:00, кроме воскресенья)
+  if (hour >= 18 && now.getUTCDay() !== 0) {
+    await once(`report_${date}`, async () => {
+      const present = (await getRows('Attendance')).filter(a => a.Date === date && a.Status === 'present').length;
+      const total = (await getRows('Children')).length;
+      const paid = (await getRows('Payments')).filter(p => p.Month === month && p.Status === 'paid');
+      const sum = paid.reduce((s, p) => s + (Number(String(p.Amount).replace(/\s/g, '')) || 0), 0);
+      const debtors = (await getUnpaidChildren(month)).length;
+      await notifyAdmins(`📊 Отчёт за ${date}\nПришли: ${present} из ${total}\nДолжников за ${month}: ${debtors}\nСобрано: ${sum}`);
+    });
+  }
 }
 
 function attendanceSummaryText(group, r) {
@@ -229,6 +269,8 @@ async function sendParentMenu(chatId, user) {
     {
       reply_markup: {
         inline_keyboard: [
+          [{ text: '👶 Мой ребёнок', callback_data: 'my_child' }],
+          [{ text: '🏠 Сегодня не придём', callback_data: 'skip_today' }],
           [{ text: '🧾 Отправить чек об оплате', callback_data: 'menu_receipt' }],
           [{ text: '➕ Привязать ещё одного ребёнка', callback_data: 'role_parent' }]
         ]
@@ -425,6 +467,41 @@ function initBot() {
         return;
       }
 
+      if (data === 'my_child' || data === 'skip_today') {
+        const mine = (await getRows('Children')).filter(c => c.ParentChatId === chatId);
+        if (!mine.length) return bot.sendMessage(chatId, 'Сначала привяжите ребёнка: /start');
+        if (data === 'skip_today') {
+          const buttons = mine.map(c => [{ text: `Не придёт: ${c.FullName}`, callback_data: `skip_${c.ID}` }]);
+          return bot.sendMessage(chatId, 'Кто сегодня не придёт?', { reply_markup: { inline_keyboard: buttons } });
+        }
+        const month = getCurrentMonthStr();
+        const attendance = await getRows('Attendance');
+        const payments = await getRows('Payments');
+        const lines = mine.map(c => {
+          const rows = attendance.filter(a => a.ChildID === c.ID && a.Date.startsWith(month));
+          const paid = payments.some(p => p.ChildID === c.ID && p.Month === month && p.Status === 'paid');
+          return `${c.FullName} (${month})\nБыл: ${rows.filter(a => a.Status === 'present').length}, пропусков: ${rows.filter(a => a.Status === 'absent').length}\nОплата: ${paid ? '✅ внесена' : '⏳ не внесена'}`;
+        });
+        return bot.sendMessage(chatId, lines.join('\n\n'));
+      }
+
+      if (data.startsWith('skip_CH-')) {
+        const id = data.slice('skip_'.length);
+        const child = (await getRows('Children')).find(c => c.ID === id && c.ParentChatId === chatId);
+        if (!child) return bot.sendMessage(chatId, 'Ребёнок не найден.');
+        const date = getTodayStr();
+        const existing = (await getRows('Attendance')).find(a => a.Date === date && a.ChildID === id);
+        if (existing && existing.Status === 'present') return bot.sendMessage(chatId, 'Ребёнок уже отмечен как пришедший. Свяжитесь с воспитателем.');
+        const row = [date, id, child.FullName, child.Group, 'absent', 'Родитель', new Date().toISOString()];
+        if (existing) await updateRow('Attendance', existing._rowIndex, row);
+        else await appendRow('Attendance', row);
+        notifiedAttendance.add(`${date}|${id}|absent`);
+        for (const s of await getStaff()) {
+          await bot.sendMessage(s.ChatID, `🏠 ${child.FullName} (${child.Group}) сегодня не придёт (сообщил родитель).`).catch(() => {});
+        }
+        return bot.sendMessage(chatId, '✅ Передали воспитателю.');
+      }
+
       // 2. Чек об оплате от родителя
       if (data === 'menu_receipt') {
         const mine = (await getRows('Children')).filter(c => c.ParentChatId === chatId);
@@ -493,6 +570,7 @@ function initBot() {
           const nextStatus = existing.Status === 'present' ? 'absent' : 'present';
           await updateRow('Attendance', existing._rowIndex, [today, child.ID, child.FullName, child.Group, nextStatus, marker, new Date().toISOString()]);
         }
+        scheduleNotify(child.ID, today);
         return sendAttendanceList(chatId, group, query.message.message_id);
       }
 
@@ -599,6 +677,8 @@ function initBot() {
     }
   });
 
+  setInterval(() => runSchedule().catch(e => console.error('[schedule]', e.message)), 10 * 60000);
+
   return bot;
 }
 
@@ -692,7 +772,7 @@ async function sendAttendanceList(chatId, group, messageId = null) {
   const text =
     `📋 Перекличка — ${group} (${today})\n` +
     `Нажимайте на ребёнка, чтобы сменить статус (✅ Был / ❌ Нет).\n` +
-    `Когда закончите, нажмите «Отправить родителям».\n\n` +
+    `Родители получат сообщение через минуту после отметки.\n\n` +
     `✅ ${present}   ❌ ${absent}   ⬜ ${children.length - present - absent}`;
   if (messageId) {
     return bot.editMessageText(text, {
@@ -781,5 +861,7 @@ module.exports = {
   setPayment,
   reviewReceipt,
   getFileLink,
-  notifyAdmins
+  scheduleNotify,
+  notifyAdmins,
+  safeSendToParent
 };

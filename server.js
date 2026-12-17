@@ -12,7 +12,8 @@ const {
   sendAttendanceNotifications,
   setPayment,
   reviewReceipt,
-  getFileLink
+  getFileLink,
+  scheduleNotify
 } = require('./bot');
 
 const app = express();
@@ -28,8 +29,9 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 // Защита паролем (необязательно): задайте PANEL_PASSWORD в переменных окружения,
 // и браузер будет спрашивать пароль (логин — любой).
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
-if (PANEL_PASSWORD) {
+{
   app.use((req, res, next) => {
+    if (!PANEL_PASSWORD) return res.status(503).send('Сайт закрыт: задайте PANEL_PASSWORD на хостинге');
     const [scheme, encoded] = (req.headers.authorization || '').split(' ');
     if (scheme === 'Basic' && encoded) {
       const pass = Buffer.from(encoded, 'base64').toString().split(':').slice(1).join(':');
@@ -136,6 +138,7 @@ app.post('/api/attendance', async (req, res) => {
     } else {
       await updateRow('Attendance', existing._rowIndex, row);
     }
+    scheduleNotify(child.ID, targetDate);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -262,6 +265,8 @@ app.post('/api/broadcast-debtors', upload.single('image'), async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+require('./manage')(app);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Не найдено' }));
 

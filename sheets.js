@@ -24,6 +24,7 @@ const REQUIRED_SHEETS = {
   Children: ['ID', 'FullName', 'Group', 'ParentName', 'ParentPhone', 'ParentChatId', 'LinkStatus', 'MonthlyFee'],
   Attendance: ['Date', 'ChildID', 'FullName', 'Group', 'Status', 'MarkedBy', 'Timestamp'],
   Payments: ['Month', 'ChildID', 'FullName', 'Group', 'Status', 'Amount', 'MarkedBy', 'PaidAt'],
+  Log: ['Key', 'Timestamp'],
   Users: ['ChatID', 'Name', 'Role', 'Group', 'Username'],
   Receipts: ['ID', 'Date', 'Month', 'ChildID', 'FullName', 'Group', 'ParentChatId', 'FileId', 'FileType', 'Status', 'ReviewedBy', 'ReviewedAt']
 };
@@ -61,7 +62,7 @@ async function initSpreadsheet() {
       await sheets.spreadsheets.values.update({
         spreadsheetId: SPREADSHEET_ID,
         range: `${title}!A1`,
-        valueInputOption: 'USER_ENTERED',
+        valueInputOption: 'RAW',
         requestBody: { values: [headers] }
       });
     }
@@ -98,7 +99,7 @@ async function appendRow(sheetName, valuesArray) {
   await sheets.spreadsheets.values.append({
     spreadsheetId: SPREADSHEET_ID,
     range: `${sheetName}!A:Z`,
-    valueInputOption: 'USER_ENTERED',
+    valueInputOption: 'RAW',
     requestBody: { values: [valuesArray] }
   });
   cache.delete(sheetName);
@@ -109,7 +110,7 @@ async function updateRow(sheetName, rowIndex, valuesArray) {
   await sheets.spreadsheets.values.update({
     spreadsheetId: SPREADSHEET_ID,
     range: `${sheetName}!A${rowIndex}`,
-    valueInputOption: 'USER_ENTERED',
+    valueInputOption: 'RAW',
     requestBody: { values: [valuesArray] }
   });
   cache.delete(sheetName);
