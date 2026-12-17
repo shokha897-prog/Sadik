@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Управление детьми и оплатой</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f7f8fa; color: #222; }
+    .card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 13px; margin-bottom: 4px; font-weight: bold; }
+    input, select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+    button { margin-top: 12px; padding: 10px 16px; background: #2563eb; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: left; }
+    th { background: #1e293b; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Добавить / изменить ребёнка</h2>
+    <form id="childForm">
+      <div class="form-grid">
+        <div>
+          <label for="childId">ID</label>
+          <input type="text" id="childId" placeholder="CH-100086" />
+        </div>
+        <div>
+          <label for="fullName">ФИО ребёнка</label>
+          <input type="text" id="fullName" required />
+        </div>
+        <div>
+          <label for="group">Группа</label>
+          <select id="group">
+            <option value="Tayyorlov guruh">Tayyorlov guruh</option>
+            <option value="Kattalar guruhi">Kattalar guruhi</option>
+            <option value="O'rta guruh">O'rta guruh</option>
+            <option value="Kichik Guruh">Kichik Guruh</option>
+          </select>
+        </div>
+        <div>
+          <label for="monthlyFee">Оплата за садик (сум)</label>
+          <input type="number" id="monthlyFee" value="1700000" min="0" step="50000" required />
+        </div>
+        <div>
+          <label for="transportFee">Оплата за транспорт / доставку (сум)</label>
+          <input type="number" id="transportFee" value="0" min="0" step="50000" />
+        </div>
+        <div>
+          <label for="totalFeePreview">Итого в месяц (сум)</label>
+          <input type="text" id="totalFeePreview" readonly value="1 700 000" />
+        </div>
+      </div>
+      <button type="submit">Сохранить</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Список детей и оплат</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>ФИО</th>
+          <th>Группа</th>
+          <th>Садик</th>
+          <th>Транспорт</th>
+          <th>Итого</th>
+          <th>Статус</th>
+          <th>Действия</th>
+        </tr>
+      </thead>
+      <tbody id="childrenTableBody"></tbody>
+    </table>
+  </div>
+
+  <script src="manage.js"></script>
+</body>
+</html>
