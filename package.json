@@ -1,5 +1,5 @@
 {
-  "name": "mamino-schastye-attendance",
+  "name": "kindergarten-attendance",
   "version": "2.0.0",
   "description": "Kindergarten Attendance, Payment Control & Telegram Broadcast System",
   "main": "server.js",
