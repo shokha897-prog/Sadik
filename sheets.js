@@ -24,8 +24,14 @@ const REQUIRED_SHEETS = {
   Children: ['ID', 'FullName', 'Group', 'ParentName', 'ParentPhone', 'ParentChatId', 'LinkStatus', 'MonthlyFee'],
   Attendance: ['Date', 'ChildID', 'FullName', 'Group', 'Status', 'MarkedBy', 'Timestamp'],
   Payments: ['Month', 'ChildID', 'FullName', 'Group', 'Status', 'Amount', 'MarkedBy', 'PaidAt'],
-  Users: ['ChatID', 'Name', 'Role', 'Group', 'Username']
+  Users: ['ChatID', 'Name', 'Role', 'Group', 'Username'],
+  Receipts: ['ID', 'Date', 'Month', 'ChildID', 'FullName', 'Group', 'ParentChatId', 'FileId', 'FileType', 'Status', 'ReviewedBy', 'ReviewedAt']
 };
+
+// Короткий кэш чтения: перекличка делает много нажатий подряд,
+// а у Google Sheets лимит ~60 чтений в минуту. Кэш сбрасывается при любой записи в лист.
+const CACHE_TTL_MS = 8000;
+const cache = new Map();
 
 async function initSpreadsheet() {
   const sheets = await getSheets();
@@ -63,21 +69,28 @@ async function initSpreadsheet() {
 }
 
 async function getRows(sheetName) {
+  const hit = cache.get(sheetName);
+  if (hit && Date.now() - hit.t < CACHE_TTL_MS) return hit.rows;
+
   const sheets = await getSheets();
   const res = await sheets.spreadsheets.values.get({
     spreadsheetId: SPREADSHEET_ID,
     range: `${sheetName}!A:Z`
   });
   const rows = res.data.values || [];
-  if (rows.length <= 1) return [];
-  const headers = rows[0];
-  return rows.slice(1).map((row, index) => {
-    const obj = { _rowIndex: index + 2 };
-    headers.forEach((h, i) => {
-      obj[h] = row[i] || '';
+  let result = [];
+  if (rows.length > 1) {
+    const headers = rows[0];
+    result = rows.slice(1).map((row, index) => {
+      const obj = { _rowIndex: index + 2 };
+      headers.forEach((h, i) => {
+        obj[h] = row[i] || '';
+      });
+      return obj;
     });
-    return obj;
-  });
+  }
+  cache.set(sheetName, { t: Date.now(), rows: result });
+  return result;
 }
 
 async function appendRow(sheetName, valuesArray) {
@@ -88,6 +101,7 @@ async function appendRow(sheetName, valuesArray) {
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: [valuesArray] }
   });
+  cache.delete(sheetName);
 }
 
 async function updateRow(sheetName, rowIndex, valuesArray) {
@@ -98,6 +112,7 @@ async function updateRow(sheetName, rowIndex, valuesArray) {
     valueInputOption: 'USER_ENTERED',
     requestBody: { values: [valuesArray] }
   });
+  cache.delete(sheetName);
 }
 
 async function deleteRow(sheetName, rowIndex) {
@@ -120,6 +135,7 @@ async function deleteRow(sheetName, rowIndex) {
       }]
     }
   });
+  cache.delete(sheetName);
 }
 
 module.exports = {
