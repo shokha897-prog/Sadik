@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Вход</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #16204A;
+      --ink-soft: #5A6385;
+      --line: #C9D0E8;
+      --sun: #FFC62E;
+      --sun-deep: #E5AB00;
+      --bad: #D93A52;
+      --bad-bg: #FDE7EA;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      font-size: 16px;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 500px at 85% -10%, #2C3A7E 0%, transparent 60%),
+        radial-gradient(700px 400px at -10% 110%, #24306A 0%, transparent 60%),
+        var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: #fff;
+      border-radius: 24px;
+      padding: 32px 28px 28px;
+      box-shadow: 0 24px 60px rgba(8, 12, 36, .45);
+    }
+    .badge {
+      width: 56px; height: 56px; border-radius: 18px;
+      background: var(--sun);
+      display: grid; place-items: center;
+      font-size: 28px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-family: 'Unbounded', 'Onest', system-ui, sans-serif;
+      font-weight: 700; font-size: 22px; letter-spacing: -0.01em;
+    }
+    p { margin: 0 0 22px; color: var(--ink-soft); font-size: 15px; line-height: 1.45; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .field { position: relative; }
+    input {
+      width: 100%;
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 14px 52px 14px 16px;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+      min-height: 52px;
+    }
+    input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 4px rgba(255, 198, 46, .45); }
+    .eye {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+      width: 44px; height: 44px; border: 0; background: transparent; border-radius: 12px;
+      cursor: pointer; font-size: 20px; color: var(--ink-soft);
+    }
+    .eye:hover { background: #F4F6FC; }
+    .btn {
+      width: 100%; margin-top: 16px;
+      border: 0; border-radius: 14px;
+      background: var(--sun); color: var(--ink);
+      font: inherit; font-weight: 700; font-size: 16px;
+      min-height: 52px; cursor: pointer;
+      transition: background .15s ease;
+    }
+    .btn:hover { background: var(--sun-deep); }
+    .btn[disabled] { opacity: .6; cursor: not-allowed; }
+    .error {
+      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+      background: var(--bad-bg); color: var(--bad); font-size: 14px; font-weight: 500;
+    }
+    .hidden { display: none; }
+    :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge" aria-hidden="true">🧸</div>
+    <h1>Вход в панель</h1>
+    <p>Введите пароль, чтобы открыть перекличку, оплаты и чеки.</p>
+
+    <form id="form" autocomplete="on">
+      <label for="password">Пароль</label>
+      <div class="field">
+        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus />
+        <button type="button" class="eye" id="eye" aria-label="Показать пароль">👁</button>
+      </div>
+      <div id="error" class="error hidden" role="alert"></div>
+      <button class="btn" id="submit" type="submit">Войти</button>
+    </form>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    const input = document.getElementById('password');
+    const err = document.getElementById('error');
+    const btn = document.getElementById('submit');
+    const eye = document.getElementById('eye');
+
+    eye.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
+      input.focus();
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Проверяю...';
+      try {
+        const res = await fetch('/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: input.value })
+        });
+        let data = {};
+        try { data = await res.json(); } catch (x) { /* пустой ответ */ }
+        if (res.ok) {
+          location.href = '/';
+          return;
+        }
+        err.textContent = data.error || 'Не удалось войти. Попробуйте ещё раз.';
+        err.classList.remove('hidden');
+        input.select();
+      } catch (x) {
+        err.textContent = 'Нет связи с сервером. Проверьте интернет и попробуйте снова.';
+        err.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Войти';
+      }
+    });
+  </script>
+</body>
+</html>
