@@ -21,6 +21,10 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 app.use(cors());
 app.use(express.json());
 
+// Адрес для сервисов мониторинга (UptimeRobot и т.п.): без пароля, ничего не раскрывает.
+// Регулярные запросы сюда не дают бесплатному серверу Render «заснуть».
+app.get('/health', (req, res) => res.type('text').send('ok'));
+
 // Защита паролем (необязательно): задайте PANEL_PASSWORD в переменных окружения,
 // и браузер будет спрашивать пароль (логин — любой).
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
