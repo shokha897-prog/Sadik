@@ -202,7 +202,7 @@
     @media (min-width: 640px) { .form { grid-template-columns: 1fr 1fr; } .form .full { grid-column: 1 / -1; } }
     .field { display: grid; gap: 4px; }
     .field span { font-size: 14px; font-weight: 600; }
-    .field input, .field textarea {
+    .field input, .field textarea, .field select {
       border: 1px solid #C9D0E8; border-radius: 12px; padding: 10px 12px; background: var(--surface); min-height: 44px; width: 100%;
     }
     .field textarea { resize: vertical; }
@@ -241,6 +241,7 @@
         <button class="tab" role="tab" data-act="tab" data-tab="groups" aria-selected="false">Дети и оплата</button>
         <button class="tab" role="tab" data-act="tab" data-tab="receipts" aria-selected="false">Чеки<span class="badge hidden" id="receiptBadge">0</span></button>
         <button class="tab" role="tab" data-act="tab" data-tab="broadcast" aria-selected="false">Напомнить об оплате</button>
+        <button class="tab" role="tab" data-act="tab" data-tab="announcements" aria-selected="false">Объявления</button>
         <button class="tab" role="tab" data-act="tab" data-tab="add" aria-selected="false">Добавить ребёнка</button>
       </nav>
     </div>
@@ -301,6 +302,37 @@
         </label>
         <div class="full"><button class="btn btn--primary" id="broadcastBtn" data-act="broadcast">Отправить не оплатившим</button></div>
         <div id="broadcastResult" class="result hidden full"></div>
+      </div>
+    </section>
+
+    <!-- Объявления -->
+    <section id="view-announcements" class="panel panel__pad hidden" aria-label="Объявления">
+      <h2>📢 Объявления для родителей</h2>
+      <p class="muted" style="margin:0 0 4px">Отправьте общее объявление всем родителям или выбранной группе через SMSGate и/или Telegram.</p>
+      <div class="note" id="annPreview">Считаю получателей...</div>
+      <div class="form">
+        <label class="field"><span>Кому отправить</span>
+          <select id="annGroup">
+            <option value="ALL">Все группы</option>
+          </select>
+        </label>
+        <label class="field"><span>Канал отправки</span>
+          <select id="annChannel">
+            <option value="sms">Только SMS (через SMSGate)</option>
+            <option value="telegram">Только Telegram</option>
+            <option value="both">SMS + Telegram</option>
+          </select>
+        </label>
+        <label class="field full"><span>Заголовок (необязательно)</span>
+          <input id="annTitle" type="text" placeholder="Например: Утренник в пятницу" />
+        </label>
+        <label class="field full"><span>Текст объявления *</span>
+          <textarea id="annText" rows="4" placeholder="Уважаемые родители! Напоминаем, что..."></textarea>
+        </label>
+        <div class="full">
+          <button class="btn btn--primary" id="annBtn" data-act="sendAnnouncement">Отправить объявление</button>
+        </div>
+        <div id="annResult" class="result hidden full"></div>
       </div>
     </section>
 
@@ -372,7 +404,6 @@
     const getGroups = () => [...new Set(state.children.map((c) => c.Group).filter(Boolean))];
     const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
     const avatarClass = (name) => 'avatar--' + ([...String(name)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 5);
-    // Суммы приходят с сервера: сад, транспорт и итого за выбранный месяц
     const gardenOf = (c) => Number(c.gardenAmount) || 0;
     const transportOf = (c) => Number(c.transportAmount) || 0;
     const feeOf = (c) => gardenOf(c) + transportOf(c);
@@ -404,6 +435,7 @@
       renderGroups();
       renderReceipts();
       renderBroadcast();
+      renderAnnouncements();
       $('#groupList').innerHTML = getGroups().map((g) => `<option value="${esc(g)}">`).join('');
     }
 
@@ -448,7 +480,6 @@
       const present = kids.filter((c) => c.attendanceStatus === 'present').length;
       const absent = kids.filter((c) => c.attendanceStatus === 'absent').length;
       const none = kids.length - present - absent;
-      // SMS уходит по номеру телефона родителя
       const reach = kids.filter((c) => c.ParentPhone && c.attendanceStatus !== 'none').length;
 
       const chips = groups.map((g) => {
@@ -607,7 +638,6 @@
       state.payChild = c;
       $('#payTitle').textContent = c.FullName;
       $('#payGarden').value = gardenOf(c) || '';
-      // Если за этот месяц транспорт ещё не указан, подставляем последнюю известную сумму
       $('#payTransport').value = transportOf(c) || Number(c.transportSuggest) || 0;
       updatePayTotal();
       $('#payDialog').showModal();
@@ -689,6 +719,60 @@
       }
     }
 
+    /* ── Объявления ── */
+    function renderAnnouncements() {
+      const select = $('#annGroup');
+      const groups = getGroups();
+      const current = select.value || 'ALL';
+      select.innerHTML = '<option value="ALL">Все группы</option>' + groups.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+      select.value = groups.includes(current) ? current : 'ALL';
+      updateAnnPreview();
+    }
+
+    function updateAnnPreview() {
+      const gf = $('#annGroup').value;
+      const kids = gf === 'ALL' ? state.children : state.children.filter((c) => c.Group === gf);
+      const withPhone = kids.filter((c) => c.ParentPhone).length;
+      const withChat = kids.filter((c) => c.ParentChatId).length;
+      $('#annPreview').innerHTML = `Выбрано детей: <b>${kids.length}</b>. С номером (получат SMS): <b>${withPhone}</b>. Привязаны к Telegram: <b>${withChat}</b>.`;
+    }
+
+    async function sendAnnouncement() {
+      const title = $('#annTitle').value.trim();
+      const message = $('#annText').value.trim();
+      const channel = $('#annChannel').value;
+      const gf = $('#annGroup').value;
+      const btn = $('#annBtn');
+      const box = $('#annResult');
+
+      if (!message) {
+        box.className = 'result result--bad full';
+        box.textContent = 'Введите текст объявления.';
+        return;
+      }
+
+      const kids = gf === 'ALL' ? state.children : state.children.filter((c) => c.Group === gf);
+      const recipients = kids.map((c) => ({
+        name: c.FullName || 'Родитель',
+        phone: c.ParentPhone || '',
+        chatId: c.ParentChatId || ''
+      }));
+
+      btn.disabled = true;
+      btn.textContent = 'Отправляю...';
+      try {
+        const data = await jsonPost('/api/announcements/send', { title, message, channel, recipients });
+        box.className = data.sent > 0 ? 'result result--ok full' : 'result result--bad full';
+        box.innerHTML = `Готово! Отправлено: <b>${data.sent}</b> из ${data.total}. Не доставлено / пропущено: ${data.failed}.`;
+      } catch (err) {
+        box.className = 'result result--bad full';
+        box.textContent = 'Ошибка отправки: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Отправить объявление';
+      }
+    }
+
     /* ── Добавление ребёнка ── */
     $('#addForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -714,7 +798,7 @@
     /* ── Вкладки и события ── */
     function switchTab(tab) {
       state.tab = tab;
-      ['attendance', 'groups', 'receipts', 'broadcast', 'add'].forEach((t) => {
+      ['attendance', 'groups', 'receipts', 'broadcast', 'announcements', 'add'].forEach((t) => {
         $('#view-' + t).classList.toggle('hidden', t !== tab);
         document.querySelector(`.tab[data-tab="${t}"]`).setAttribute('aria-selected', String(t === tab));
       });
@@ -734,6 +818,7 @@
         case 'unpay': if (confirm('Снять отметку об оплате?')) savePayment(d.id, 'unpaid'); return;
         case 'review': return reviewReceiptAction(d.id, d.action);
         case 'broadcast': return sendBroadcast();
+        case 'sendAnnouncement': return sendAnnouncement();
         case 'payCancel': return $('#payDialog').close();
       }
     });
@@ -751,6 +836,7 @@
 
     $('#groupFilter').addEventListener('change', renderGroups);
     $('#paymentFilter').addEventListener('change', renderGroups);
+    $('#annGroup').addEventListener('change', updateAnnPreview);
     dateInput.addEventListener('change', loadData);
     monthInput.addEventListener('change', loadData);
 
