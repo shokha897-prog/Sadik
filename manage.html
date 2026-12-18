@@ -1,0 +1,22 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Управление садиком</title>
+<style>body{font:15px system-ui;margin:12px}table{border-collapse:collapse;white-space:nowrap}td,th{border:1px solid #ccc;padding:5px}div{overflow-x:auto;margin-bottom:20px}button,input{font:inherit;padding:5px}</style>
+<a href="/">← Главная</a> · <a href="/sms">Тексты СМС и проверка отправки</a> · <a href="/api/manage/backup">Скачать бэкап</a>
+<h3>Дети и долги</h3><div><table id="kids"></table></div>
+<h3>Посещаемость</h3><input type="month" id="month"> <button onclick="csv()">Скачать в Excel (CSV)</button><div><table id="att"></table></div>
+<h3>Объявление родителям (СМС)</h3><input id="grp" placeholder="Группа (пусто = все)"> <input id="msgRu" placeholder="Текст по-русски"> <input id="msgUz" placeholder="Matn o'zbekcha"> <button onclick="announce()">Отправить</button>
+<script>
+let D;const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(u,b){const r=await fetch(u,b&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();if(!r.ok){alert(j.error);throw j}return j}
+async function load(){D=await api('/api/manage');
+$('kids').innerHTML='<tr><th>ФИО<th>Группа<th>Взнос<th>Телефон<th>Язык<th>Долг<th></tr>'+D.children.map((c,i)=>`<tr><td>${esc(c.FullName)}<td>${esc(c.Group)}<td>${esc(c.MonthlyFee)}<td>${esc(c.ParentPhone)}<td>${esc(c.Lang)||'—'}<td>${c.debt.join(', ')||'—'}<td><button onclick="edit(${i})">Изменить</button> <button onclick="history_(${i})">Оплаты</button> ${c.debt.length?`<button onclick="remind(${i})">Напомнить</button>`:''}</tr>`).join('');table()}
+function rows(){const m=$('month').value,days=new Date(m.slice(0,4),m.slice(5),0).getDate(),n=[...Array(days)].map((_,i)=>i+1);
+return[['ФИО','Группа',...n],...D.children.map(c=>[c.FullName,c.Group,...n.map(d=>{const a=D.attendance.find(a=>a.ChildID===c.ID&&a.Date===m+'-'+String(d).padStart(2,'0'));return a?a.Status==='present'?'+':'н':''})])]}
+function table(){$('att').innerHTML=rows().map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)).join('')).join('')}
+function csv(){const q=v=>'"'+String(v).replace(/^[=+\-@](?=.)/,"'$&").replace(/"/g,'""')+'"';const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows().map(r=>r.map(q).join(';')).join('\n')],{type:'text/csv'}));a.download='tabel-'+$('month').value+'.csv';a.click()}
+async function edit(i){const c=D.children[i],fullName=prompt('ФИО',c.FullName);if(fullName===null)return;const group=prompt('Группа',c.Group);if(group===null)return;const fee=prompt('Взнос (с учётом скидки)',c.MonthlyFee);if(fee===null)return;const phone=prompt('Телефон родителя для СМС (например +998901234567)',c.ParentPhone);if(phone===null)return;const lang=prompt('Язык СМС: ru, uz или both (оба)',c.Lang||'ru');if(lang===null)return;await api('/api/manage/child',{id:c.ID,fullName,group,fee,phone,lang});load()}
+function history_(i){const c=D.children[i];alert(D.payments.filter(p=>p.ChildID===c.ID).map(p=>`${p.Month}: ${p.Status==='paid'?'оплачено':'не оплачено'} ${p.Amount} ${p.MarkedBy}`).join('\n')||'Записей нет')}
+async function remind(i){const r=await api('/api/manage/remind',{id:D.children[i].ID});alert(r.sent?'СМС отправлено':'Не отправлено: нет номера телефона родителя или нет связи с телефоном-шлюзом')}
+async function announce(){const ru=$('msgRu').value.trim(),uz=$('msgUz').value.trim();if(!ru&&!uz){alert('Напишите текст');return}if(!confirm('Отправить СМС родителям? Это нельзя отменить.'))return;const r=await api('/api/manage/announce',{group:$('grp').value.trim(),ru,uz});alert('Рассылка запущена: '+r.sent+' родителей, примерно '+r.minutes+' мин. Без номера: '+r.noPhone+'. Ход отправки виден на странице /sms')}
+$('month').value=new Date(Date.now()+18e6).toISOString().slice(0,7);$('month').onchange=table;load();
+</script></html>
