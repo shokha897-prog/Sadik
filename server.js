@@ -25,6 +25,10 @@ app.use(cors());
 app.use(express.json());
 const announcementsRouter = require('./announcements');
 app.use('/api/announcements', announcementsRouter);
+app.get('/announcements.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'announcements.html'));
+});
+
 
 
 // Адрес для сервисов мониторинга (UptimeRobot и т.п.): без пароля, ничего не раскрывает.
