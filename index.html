@@ -78,6 +78,7 @@
     .money { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
     .money__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 14px; }
     .money__top b { font-family: var(--font-display); font-size: 16px; }
+    .money__split { margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
     .bar { height: 10px; border-radius: 6px; background: var(--sky); margin-top: 8px; overflow: hidden; }
     .bar__fill { height: 100%; background: var(--sun); border-radius: 6px; transition: width .3s ease; }
     @media (min-width: 760px) { .ledger { grid-template-columns: 1.4fr 1fr; } }
@@ -163,13 +164,13 @@
     .group__title h2 { margin: 0; }
     .group__stats { font-size: 14px; color: var(--ink-soft); }
     .group__stats b { color: var(--ink); }
-    .row { display: grid; grid-template-columns: minmax(0, 1.6fr) auto minmax(110px, auto) auto; gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+    .row { display: grid; grid-template-columns: minmax(0, 1.6fr) auto minmax(130px, auto) auto; gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
     .row:last-child { border-bottom: 0; }
     .row__who { display: flex; gap: 12px; align-items: center; min-width: 0; }
     .row__who > div { min-width: 0; }
     .row__money { text-align: right; }
     .row__money b { display: block; }
-    .row__money small { color: var(--ink-soft); font-size: 13px; }
+    .row__money small { display: block; color: var(--ink-soft); font-size: 13px; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--paper); color: var(--ink-soft); white-space: nowrap; }
     .pill--ok { background: var(--ok-bg); color: var(--ok); }
     .pill--bad { background: var(--bad-bg); color: var(--bad); }
@@ -178,6 +179,7 @@
       .top { position: static; }
       .row { grid-template-columns: 1fr auto; }
       .row__who { grid-column: 1 / -1; }
+      .row__money { text-align: left; }
       .kid { grid-template-columns: auto 1fr; }
       .kid .seg { grid-column: 1 / -1; }
       .kid .seg button { flex: 1; }
@@ -257,6 +259,7 @@
       <div class="money">
         <div class="money__top"><span>Собрано за <span id="moneyMonth"></span></span><span><b id="moneyPaid">0</b> из <span id="moneyTotal">0</span></span></div>
         <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="moneyBar"><div class="bar__fill" id="moneyFill" style="width:0%"></div></div>
+        <div class="money__split" id="moneySplit"></div>
       </div>
     </section>
 
@@ -290,16 +293,11 @@
     <!-- Напоминание об оплате -->
     <section id="view-broadcast" class="panel panel__pad hidden" aria-label="Напомнить об оплате">
       <h2>Напомнить об оплате</h2>
-      <p class="muted" style="margin:0 0 4px">Сообщение получат родители, у которых за <b id="broadcastMonthLabel"></b> нет отметки «Оплачено». В тексте можно написать <code>{name}</code>, и подставится имя ребёнка.</p>
+      <p class="muted" style="margin:0 0 4px">Сообщение уйдёт по SMS родителям, у которых за <b id="broadcastMonthLabel"></b> нет отметки «Оплачено». В своём тексте можно написать <code>{name}</code>, и подставится имя ребёнка.</p>
       <div class="note" id="debtorsPreview">Считаю должников...</div>
       <div class="form">
-        <label class="field full"><span>Текст сообщения</span>
-          <textarea id="broadcastText" rows="5">Уважаемые родители ({name})! 🌸
-Напоминаем об оплате за посещение детского сада за текущий месяц.
-Если вы уже оплатили, отправьте чек боту: /start → «Отправить чек». Спасибо!</textarea>
-        </label>
-        <label class="field full"><span>Картинка с реквизитами (необязательно)</span>
-          <input type="file" id="broadcastImage" accept="image/*" />
+        <label class="field full"><span>Свой текст (необязательно)</span>
+          <textarea id="broadcastText" rows="4" placeholder="Оставьте пустым: уйдёт стандартный текст на языке каждого родителя (его можно изменить на странице /sms)"></textarea>
         </label>
         <div class="full"><button class="btn btn--primary" id="broadcastBtn" data-act="broadcast">Отправить не оплатившим</button></div>
         <div id="broadcastResult" class="result hidden full"></div>
@@ -309,13 +307,13 @@
     <!-- Добавить ребёнка -->
     <section id="view-add" class="panel panel__pad hidden" aria-label="Добавить ребёнка">
       <h2>Добавить ребёнка</h2>
-      <p class="muted" style="margin:0 0 14px">Ребёнок сразу появится в Google Таблице. Родитель привяжет его сам через бота.</p>
+      <p class="muted" style="margin:0 0 14px">Ребёнок сразу появится в Google Таблице. Номер телефона родителя нужен, чтобы отправлять ему SMS.</p>
       <form id="addForm" class="form">
         <label class="field"><span>ФИО ребёнка *</span><input required id="cName" placeholder="Алиев Амир" autocomplete="off" /></label>
         <label class="field"><span>Группа *</span><input required id="cGroup" list="groupList" placeholder="Старшая группа" autocomplete="off" /><datalist id="groupList"></datalist></label>
         <label class="field"><span>Имя родителя</span><input id="cParent" placeholder="Нигора" autocomplete="off" /></label>
         <label class="field"><span>Телефон родителя</span><input id="cPhone" placeholder="+998 90 123 45 67" inputmode="tel" autocomplete="off" /></label>
-        <label class="field"><span>Взнос в месяц</span><input id="cFee" placeholder="1 500 000" inputmode="numeric" autocomplete="off" /></label>
+        <label class="field"><span>Взнос за сад в месяц</span><input id="cFee" placeholder="1 500 000" inputmode="numeric" autocomplete="off" /></label>
         <div class="full"><button class="btn btn--ink" type="submit">Сохранить в таблицу</button></div>
       </form>
     </section>
@@ -324,7 +322,9 @@
   <dialog id="payDialog">
     <form method="dialog" class="dialog__body" id="payForm">
       <h2 id="payTitle">Отметить оплату</h2>
-      <label class="field"><span>Сумма оплаты</span><input id="payAmount" inputmode="numeric" autocomplete="off" /></label>
+      <label class="field"><span>За сад</span><input id="payGarden" inputmode="numeric" autocomplete="off" /></label>
+      <label class="field"><span>За транспорт (0, если не ездит)</span><input id="payTransport" inputmode="numeric" autocomplete="off" /></label>
+      <div class="muted" id="payTotal"></div>
       <div class="dialog__actions">
         <button type="button" class="btn" data-act="payCancel">Отмена</button>
         <button type="submit" class="btn btn--primary">Сохранить</button>
@@ -372,8 +372,12 @@
     const getGroups = () => [...new Set(state.children.map((c) => c.Group).filter(Boolean))];
     const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
     const avatarClass = (name) => 'avatar--' + ([...String(name)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 5);
-    const feeOf = (c) => toNum(c.MonthlyFee);
-    const paidOf = (c) => c.paymentStatus === 'paid' ? (toNum(c.paidAmount) || feeOf(c)) : 0;
+    // Суммы приходят с сервера: сад, транспорт и итого за выбранный месяц
+    const gardenOf = (c) => Number(c.gardenAmount) || 0;
+    const transportOf = (c) => Number(c.transportAmount) || 0;
+    const feeOf = (c) => gardenOf(c) + transportOf(c);
+    const isPaidKid = (c) => c.paymentStatus === 'paid';
+    const paidOf = (c) => isPaidKid(c) ? feeOf(c) : 0;
 
     /* ── Загрузка ── */
     async function loadData() {
@@ -381,7 +385,7 @@
       $('#moneyMonth').textContent = monthInput.value;
       try {
         const [dash, rec] = await Promise.all([
-          api(`/api/dashboard?date=${encodeURIComponent(dateInput.value)}&month=${encodeURIComponent(monthInput.value)}`),
+          api(`/api/pay/dashboard?date=${encodeURIComponent(dateInput.value)}&month=${encodeURIComponent(monthInput.value)}`),
           api('/api/receipts').catch(() => ({ receipts: [] }))
         ]);
         state.children = dash.children || [];
@@ -408,9 +412,13 @@
       const kids = state.children;
       const present = kids.filter((c) => c.attendanceStatus === 'present').length;
       const absent = kids.filter((c) => c.attendanceStatus === 'absent').length;
-      const unpaid = kids.filter((c) => c.paymentStatus !== 'paid').length;
+      const unpaid = kids.filter((c) => !isPaidKid(c)).length;
       const expected = kids.reduce((s, c) => s + feeOf(c), 0);
       const paid = kids.reduce((s, c) => s + paidOf(c), 0);
+      const gardenExpected = kids.reduce((s, c) => s + gardenOf(c), 0);
+      const gardenPaid = kids.reduce((s, c) => s + (isPaidKid(c) ? gardenOf(c) : 0), 0);
+      const transportExpected = kids.reduce((s, c) => s + transportOf(c), 0);
+      const transportPaid = kids.reduce((s, c) => s + (isPaidKid(c) ? transportOf(c) : 0), 0);
       const pct = expected ? Math.min(100, Math.round(paid / expected * 100)) : 0;
       $('#statTotal').textContent = kids.length;
       $('#statPresent').textContent = present;
@@ -420,6 +428,7 @@
       $('#moneyTotal').textContent = money(expected);
       $('#moneyFill').style.width = pct + '%';
       $('#moneyBar').setAttribute('aria-valuenow', pct);
+      $('#moneySplit').textContent = `Сад: ${money(gardenPaid)} из ${money(gardenExpected)} · Транспорт: ${money(transportPaid)} из ${money(transportExpected)}`;
       const pending = state.receipts.filter((r) => r.status === 'pending').length;
       const badge = $('#receiptBadge');
       badge.textContent = pending;
@@ -439,7 +448,8 @@
       const present = kids.filter((c) => c.attendanceStatus === 'present').length;
       const absent = kids.filter((c) => c.attendanceStatus === 'absent').length;
       const none = kids.length - present - absent;
-      const reach = kids.filter((c) => c.ParentChatId && c.attendanceStatus !== 'none').length;
+      // SMS уходит по номеру телефона родителя
+      const reach = kids.filter((c) => c.ParentPhone && c.attendanceStatus !== 'none').length;
 
       const chips = groups.map((g) => {
         const n = state.children.filter((c) => c.Group === g).length;
@@ -453,7 +463,7 @@
           <span class="avatar ${avatarClass(c.FullName)}" aria-hidden="true">${esc(initial(c.FullName))}</span>
           <div>
             <div class="kid__name">${esc(c.FullName)}</div>
-            <div class="kid__sub">${c.ParentChatId ? 'Родитель получит сообщение' : 'Родитель не привязан к боту'}</div>
+            <div class="kid__sub">${c.ParentPhone ? 'Родитель получит SMS' : 'Нет номера родителя: SMS не уйдёт'}</div>
           </div>
           <div class="seg" role="group" aria-label="Статус: ${esc(c.FullName)}">
             <button class="seg__yes" data-act="att" data-id="${esc(c.ID)}" data-status="present" aria-pressed="${c.attendanceStatus === 'present'}">Был</button>
@@ -475,7 +485,7 @@
         <div class="sendbar">
           <div class="sendbar__text">${marked === 0
             ? 'Отметьте детей, затем отправьте итоги родителям.'
-            : `Сообщение получат <b>${reach}</b> ${plural(reach, 'родитель', 'родителя', 'родителей')}: «пришёл» или «не пришёл». Дети без отметки пропускаются.`}</div>
+            : `SMS получат <b>${reach}</b> ${plural(reach, 'родитель', 'родителя', 'родителей')}: «пришёл» или «не пришёл». Дети без отметки пропускаются.`}</div>
           <button class="btn btn--primary" data-act="send" ${marked === 0 || state.sending ? 'disabled' : ''}>${state.sending ? 'Отправляю...' : 'Отправить родителям'}</button>
         </div>`;
     }
@@ -502,9 +512,9 @@
         const r = await jsonPost('/api/attendance/send', { group: state.group, date: dateInput.value });
         const lines = [`Отправлено родителям: ${r.sent}`];
         if (r.already) lines.push(`Уже получили раньше: ${r.already}`);
-        if (r.notLinked) lines.push(`Не привязаны к боту: ${r.notLinked}`);
+        if (r.notLinked) lines.push(`Нет номера телефона: ${r.notLinked}`);
         if (r.failed) lines.push(`Не доставлено: ${r.failed}`);
-        toast(lines.join('\n'), r.failed > 0 && r.sent === 0);
+        toast(lines.join('\n'), r.sent === 0 && (r.failed > 0 || r.notLinked > 0));
       } catch (err) {
         toast('Не удалось отправить: ' + err.message, true);
       } finally {
@@ -533,32 +543,36 @@
       const html = groups.filter((g) => gf === 'ALL' || g === gf).map((g) => {
         const all = state.children.filter((c) => c.Group === g);
         let kids = all;
-        if (pf === 'paid') kids = kids.filter((c) => c.paymentStatus === 'paid');
-        if (pf === 'unpaid') kids = kids.filter((c) => c.paymentStatus !== 'paid');
+        if (pf === 'paid') kids = kids.filter((c) => isPaidKid(c));
+        if (pf === 'unpaid') kids = kids.filter((c) => !isPaidKid(c));
         const present = all.filter((c) => c.attendanceStatus === 'present').length;
         const absent = all.filter((c) => c.attendanceStatus === 'absent').length;
         const expected = all.reduce((s, c) => s + feeOf(c), 0);
         const paid = all.reduce((s, c) => s + paidOf(c), 0);
         const pct = expected ? Math.min(100, Math.round(paid / expected * 100)) : 0;
         const rows = kids.map((c) => {
-          const isPaid = c.paymentStatus === 'paid';
+          const isPaid = isPaidKid(c);
           const att = c.attendanceStatus === 'present' ? '<span class="pill pill--ok">Был</span>'
             : c.attendanceStatus === 'absent' ? '<span class="pill pill--bad">Нет</span>'
             : '<span class="pill">Без отметки</span>';
           const receipt = pendingByChild.has(c.ID) && !isPaid ? ' <span class="pill pill--warn">Чек на проверке</span>' : '';
+          const garden = gardenOf(c);
+          const transport = transportOf(c);
+          const split = `сад ${garden ? money(garden) : '—'} + транспорт ${transport ? money(transport) : '0'}`;
           return `
           <div class="row">
             <div class="row__who">
               <span class="avatar ${avatarClass(c.FullName)}" aria-hidden="true">${esc(initial(c.FullName))}</span>
               <div>
                 <div class="kid__name">${esc(c.FullName)}${receipt}</div>
-                <div class="kid__sub">${c.ParentName ? esc(c.ParentName) : 'Родитель не указан'}${c.ParentPhone ? ' · ' + esc(c.ParentPhone) : ''}${c.ParentChatId ? ' · бот подключён' : ''}</div>
+                <div class="kid__sub">${c.ParentName ? esc(c.ParentName) : 'Родитель не указан'}${c.ParentPhone ? ' · ' + esc(c.ParentPhone) : ' · нет номера'}</div>
               </div>
             </div>
             <div>${att}</div>
             <div class="row__money">
-              <b>${isPaid ? money(paidOf(c)) : '0'}</b>
-              <small>из ${c.MonthlyFee ? money(feeOf(c)) : '—'}</small>
+              <b>${money(isPaid ? feeOf(c) : 0)}</b>
+              <small>из ${feeOf(c) ? money(feeOf(c)) : '—'}</small>
+              <small>${split}</small>
             </div>
             <div>
               ${isPaid
@@ -582,20 +596,30 @@
       box.innerHTML = html;
     }
 
+    function updatePayTotal() {
+      const total = toNum($('#payGarden').value) + toNum($('#payTransport').value);
+      $('#payTotal').textContent = 'Итого: ' + money(total);
+    }
+
     function openPayDialog(id) {
       const c = state.children.find((x) => x.ID === id);
       if (!c) return;
       state.payChild = c;
       $('#payTitle').textContent = c.FullName;
-      $('#payAmount').value = c.MonthlyFee ? feeOf(c) : '';
+      $('#payGarden').value = gardenOf(c) || '';
+      // Если за этот месяц транспорт ещё не указан, подставляем последнюю известную сумму
+      $('#payTransport').value = transportOf(c) || Number(c.transportSuggest) || 0;
+      updatePayTotal();
       $('#payDialog').showModal();
-      $('#payAmount').select();
+      $('#payGarden').select();
     }
 
-    async function savePayment(id, status, amount) {
+    async function savePayment(id, status, garden, transport) {
       try {
-        await jsonPost('/api/payments', { childId: id, month: monthInput.value, status, amount });
-        toast(status === 'paid' ? 'Оплата отмечена. Родитель получил сообщение.' : 'Отметка об оплате снята.');
+        const r = await jsonPost('/api/pay/set', { childId: id, month: monthInput.value, status, garden, transport });
+        toast(status === 'paid'
+          ? `Оплата отмечена: ${money(r.total)} (сад ${money(r.garden)} + транспорт ${money(r.transport)}).\nЕсли у родителя есть номер, он получит SMS.`
+          : 'Отметка об оплате снята.');
         await loadData();
       } catch (err) {
         toast('Не удалось сохранить оплату: ' + err.message, true);
@@ -639,9 +663,9 @@
 
     /* ── Напомнить об оплате ── */
     function renderBroadcast() {
-      const debtors = state.children.filter((c) => c.paymentStatus !== 'paid');
-      const linked = debtors.filter((c) => c.ParentChatId).length;
-      $('#debtorsPreview').innerHTML = `Не оплатили: <b>${debtors.length}</b>. Из них подключены к боту и получат сообщение: <b>${linked}</b>.`;
+      const debtors = state.children.filter((c) => !isPaidKid(c));
+      const withPhone = debtors.filter((c) => c.ParentPhone).length;
+      $('#debtorsPreview').innerHTML = `Не оплатили: <b>${debtors.length}</b>. Из них с номером телефона, получат SMS: <b>${withPhone}</b>.`;
     }
 
     async function sendBroadcast() {
@@ -652,12 +676,10 @@
       const fd = new FormData();
       fd.append('month', monthInput.value);
       fd.append('text', $('#broadcastText').value);
-      const file = $('#broadcastImage').files[0];
-      if (file) fd.append('image', file);
       try {
         const data = await api('/api/broadcast-debtors', { method: 'POST', body: fd });
         box.className = 'result result--ok full';
-        box.innerHTML = `Рассылка выполнена. Не оплатили: ${data.totalDebtors}. Отправлено: <b>${data.sent}</b>. Без бота или с ошибкой: ${data.skipped}.`;
+        box.innerHTML = `Рассылка выполнена. Не оплатили: ${data.totalDebtors}. Отправлено: <b>${data.sent}</b>. Без номера или с ошибкой: ${data.skipped}.`;
       } catch (err) {
         box.className = 'result result--bad full';
         box.textContent = 'Не удалось отправить: ' + err.message;
@@ -716,12 +738,15 @@
       }
     });
 
+    $('#payGarden').addEventListener('input', updatePayTotal);
+    $('#payTransport').addEventListener('input', updatePayTotal);
+
     $('#payForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const c = state.payChild;
       if (!c) return;
       $('#payDialog').close();
-      savePayment(c.ID, 'paid', toNum($('#payAmount').value) || '');
+      savePayment(c.ID, 'paid', toNum($('#payGarden').value), toNum($('#payTransport').value));
     });
 
     $('#groupFilter').addEventListener('change', renderGroups);
