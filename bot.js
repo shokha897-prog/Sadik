@@ -70,21 +70,24 @@ async function notifyParentPayment(child, month = getCurrentMonthStr()) {
 }
 
 /**
- * Отправляет родителям итоги переклички: «пришёл» или «не пришёл».
- * Дети без отметки пропускаются. group не указан — рассылка по всем группам.
+ * Отправляет родителям уведомление о посещаемости ТОЛЬКО для отсутствующих детей ('absent').
+ * Пришедшие ('present') и дети без отметки пропускаются.
  */
-async function sendAttendanceNotifications({ childId = null, group = null, date = getTodayStr(), by = null, exceptChatId = null } = {}) {
+async function sendAttendanceNotifications({ childId = null, group = null, date = getTodayStr(), by = null, exceptChatId = null, onlyAbsent = true } = {}) {
   const children = (await getRows('Children')).filter(c => (!group || c.Group === group) && (!childId || c.ID === childId));
   const attendance = (await getRows('Attendance')).filter(a => a.Date === date);
-  const payments = await getRows('Payments');
-  const month = date.slice(0, 7);
 
-  const result = { total: children.length, sent: 0, already: 0, notLinked: 0, failed: 0, unmarked: 0 };
+  const result = { total: children.length, sent: 0, already: 0, notLinked: 0, failed: 0, unmarked: 0, skippedPresent: 0 };
 
   for (const child of children) {
     const rec = attendance.find(a => a.ChildID === child.ID);
     if (!rec || (rec.Status !== 'present' && rec.Status !== 'absent')) {
       result.unmarked++;
+      continue;
+    }
+    // Отправляем СМС только отсутствующим
+    if (onlyAbsent && rec.Status !== 'absent') {
+      result.skippedPresent++;
       continue;
     }
     if (!child.ParentPhone) {
@@ -97,14 +100,7 @@ async function sendAttendanceNotifications({ childId = null, group = null, date 
       continue;
     }
 
-    let text;
-    if (rec.Status === 'present') {
-      text = await renderFor(child, 'attendance_present', { date });
-      const paid = payments.some(p => p.Month === month && p.ChildID === child.ID && p.Status === 'paid');
-      if (!paid) text += '\n' + await renderFor(child, 'payment_due_note', { month });
-    } else {
-      text = await renderFor(child, 'attendance_absent', { date });
-    }
+    const text = await renderFor(child, 'attendance_absent', { date });
 
     if (await safeSendToParent(child, text)) {
       notifiedAttendance.add(key);
@@ -118,7 +114,7 @@ async function sendAttendanceNotifications({ childId = null, group = null, date 
 
   if (by && result.sent > 0) {
     await notifyAdmins(
-      `📨 ${by} отправил итоги переклички по СМС${group ? ` (группа ${group}, ${date})` : ` (${date})`}.\n` +
+      `📨 ${by} отправил СМС отсутствующим${group ? ` (группа ${group}, ${date})` : ` (${date})`}.\n` +
       `Отправлено родителям: ${result.sent}` +
       (result.notLinked ? `, без номера: ${result.notLinked}` : '') +
       (result.failed ? `, ошибок: ${result.failed}` : ''),
@@ -128,14 +124,14 @@ async function sendAttendanceNotifications({ childId = null, group = null, date 
   return result;
 }
 
-// Автоотправка через минуту после последней отметки (чтобы успеть исправить ошибку)
+// Автоотправка через минуту после отметки «Нет» (чтобы успеть исправить ошибку)
 const pending = new Map();
 function scheduleNotify(childId, date) {
   if (date !== getTodayStr()) return;
   clearTimeout(pending.get(childId));
   pending.set(childId, setTimeout(() => {
     pending.delete(childId);
-    sendAttendanceNotifications({ childId, date }).catch(e => console.error('[auto-notify]', e.message));
+    sendAttendanceNotifications({ childId, date, onlyAbsent: true }).catch(e => console.error('[auto-notify]', e.message));
   }, 60000));
 }
 
@@ -168,9 +164,10 @@ async function runSchedule() {
 }
 
 function attendanceSummaryText(group, r) {
-  const lines = [`📨 Итоги переклички отправлены по СМС${group ? ` (группа ${group})` : ''}`];
+  const lines = [`📨 СМС об отсутствии отправлены${group ? ` (группа ${group})` : ''}`];
   lines.push(`Отправлено родителям: ${r.sent}`);
   if (r.already) lines.push(`Уже отправлялись раньше: ${r.already}`);
+  if (r.skippedPresent) lines.push(`Пришли (пропущены): ${r.skippedPresent}`);
   if (r.notLinked) lines.push(`Нет номера телефона родителя: ${r.notLinked}`);
   if (r.failed) lines.push(`Не удалось отправить: ${r.failed}`);
   if (r.unmarked) lines.push(`Без отметки (пропущены): ${r.unmarked}`);
@@ -400,22 +397,25 @@ function initBot() {
         const existing = attendance.find(a => a.Date === today && a.ChildID === childId);
         const marker = nameOf(query.from);
 
-        // Записываем отметку; родителям СМС уйдёт через минуту или по кнопке «Отправить родителям».
+        let nextStatus = 'present';
+        // Записываем отметку; СМС уйдёт через минуту ТОЛЬКО если ребёнок не пришёл (absent).
         if (!existing) {
-          await appendRow('Attendance', [today, child.ID, child.FullName, child.Group, 'present', marker, new Date().toISOString()]);
+          await appendRow('Attendance', [today, child.ID, child.FullName, child.Group, nextStatus, marker, new Date().toISOString()]);
         } else {
-          const nextStatus = existing.Status === 'present' ? 'absent' : 'present';
+          nextStatus = existing.Status === 'present' ? 'absent' : 'present';
           await updateRow('Attendance', existing._rowIndex, [today, child.ID, child.FullName, child.Group, nextStatus, marker, new Date().toISOString()]);
         }
-        scheduleNotify(child.ID, today);
+        if (nextStatus === 'absent') {
+          scheduleNotify(child.ID, today);
+        }
         return sendAttendanceList(chatId, group, query.message.message_id);
       }
 
       if (data.startsWith('att_send_')) {
         if (!(await isStaff(chatId))) return;
         const group = data.slice('att_send_'.length);
-        await bot.sendMessage(chatId, '⏳ Отправляю СМС родителям, это может занять несколько минут…');
-        const r = await sendAttendanceNotifications({ group, date: getTodayStr(), by: nameOf(query.from), exceptChatId: chatId });
+        await bot.sendMessage(chatId, '⏳ Отправляю СМС родителям отсутствующих детей...');
+        const r = await sendAttendanceNotifications({ group, date: getTodayStr(), by: nameOf(query.from), exceptChatId: chatId, onlyAbsent: true });
         if (r.unmarked === r.total) {
           return bot.sendMessage(chatId, 'Сначала отметьте детей: нажимайте на имя, пока не появится ✅ или ❌.');
         }
@@ -558,12 +558,12 @@ async function sendAttendanceList(chatId, group, messageId = null) {
     const icon = status === 'present' ? '✅' : status === 'absent' ? '❌' : '⬜';
     return [{ text: `${icon} ${c.FullName}`, callback_data: `toggle_att_${c.ID}_${group}` }];
   });
-  buttons.push([{ text: '📨 Отправить родителям', callback_data: `att_send_${group}` }]);
+  buttons.push([{ text: '📨 Отправить отсутствующим', callback_data: `att_send_${group}` }]);
 
   const text =
     `📋 Перекличка — ${group} (${today})\n` +
     `Нажимайте на ребёнка, чтобы сменить статус (✅ Был / ❌ Нет).\n` +
-    `Родители получат СМС через минуту после отметки.\n\n` +
+    `СМС получат ТОЛЬКО родители отсутствующих (❌) через минуту после отметки.\n\n` +
     `✅ ${present}   ❌ ${absent}   ⬜ ${children.length - present - absent}`;
   if (messageId) {
     return bot.editMessageText(text, {

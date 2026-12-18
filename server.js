@@ -23,13 +23,6 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 app.set('trust proxy', 1); // Render стоит за прокси: нужно, чтобы cookie получали флаг Secure
 app.use(cors());
 app.use(express.json());
-const announcementsRouter = require('./announcements');
-app.use('/api/announcements', announcementsRouter);
-app.get('/announcements.html', (req, res) => {
-  res.sendFile(path.join(__dirname, 'announcements.html'));
-});
-
-
 
 // Адрес для сервисов мониторинга (UptimeRobot и т.п.): без пароля, ничего не раскрывает.
 // Регулярные запросы сюда не дают бесплатному серверу Render «заснуть».
@@ -206,18 +199,26 @@ app.post('/api/attendance', async (req, res) => {
     } else {
       await updateRow('Attendance', existing._rowIndex, row);
     }
-    scheduleNotify(child.ID, targetDate);
+    // Автоматическая отправка только если ребёнок не пришёл (absent)
+    if (status === 'absent') {
+      scheduleNotify(child.ID, targetDate);
+    }
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// Кнопка «Отправить родителям»: итоги переклички группы (пришёл / не пришёл), по СМС
+// Кнопка «Отправить отсутствующим»: СМС уходит ТОЛЬКО родителям детей со статусом 'absent'
 app.post('/api/attendance/send', async (req, res) => {
   try {
     const { group, date } = req.body;
-    const result = await sendAttendanceNotifications({ group: group || null, date: date || getTodayStr(), by: 'Сайт' });
+    const result = await sendAttendanceNotifications({
+      group: group || null,
+      date: date || getTodayStr(),
+      by: 'Сайт',
+      onlyAbsent: true
+    });
     res.json({ success: true, ...result });
   } catch (err) {
     console.error('Attendance send error:', err);
