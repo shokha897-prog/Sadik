@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>СМС родителям</title>
+<style>
+  :root {
+    --bg: #f2f5f7;
+    --surface: #ffffff;
+    --ink: #1c2833;
+    --muted: #5b6b78;
+    --line: #d3dbe2;
+    --accent: #0f766e;
+    --accent-ink: #ffffff;
+    --warn: #b45309;
+    --danger: #b42318;
+    --ok: #157347;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141b21;
+      --surface: #1c252d;
+      --ink: #e8eef2;
+      --muted: #9aa9b5;
+      --line: #33414d;
+      --accent: #2bb3a6;
+      --accent-ink: #08201d;
+      --warn: #f0a24b;
+      --danger: #ff8a7a;
+      --ok: #5fd08f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 40px 0 6px; }
+  h3 { font-size: 1rem; margin: 0 0 2px; }
+  p.lead { color: var(--muted); margin: 0 0 12px; max-width: 62ch; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 14px;
+  }
+  .card + .card { margin-top: 12px; }
+  .hint { color: var(--muted); font-size: 0.875rem; margin: 0 0 10px; }
+  .hint code, .vars code {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 4px;
+    font-size: 0.85em;
+  }
+  label { display: block; font-weight: 600; font-size: 0.9rem; margin: 12px 0 4px; }
+  textarea, input, select {
+    width: 100%;
+    font: inherit;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .count { color: var(--muted); font-size: 0.82rem; margin-top: 3px; }
+  .count.long { color: var(--warn); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 14px;
+    cursor: pointer;
+    min-height: 40px;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .msg { font-size: 0.9rem; min-height: 1.3em; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--danger); }
+  .badge { font-size: 0.8rem; color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  progress { width: 100%; height: 10px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>СМС родителям</h1>
+  <p class="lead">Здесь меняются готовые тексты СМС, отправляются объявления и проверяется, что телефон с SIM-картой работает. Язык каждого родителя задаётся в колонке Lang таблицы Children: ru, uz или both.</p>
+
+  <h2>Объявление</h2>
+  <p class="lead">Придёт одним СМС каждому родителю на его языке. Если родителю нужны оба языка (both), получит оба текста.</p>
+  <div class="card">
+    <label for="annGroup">Кому</label>
+    <select id="annGroup"><option value="">Всем группам</option></select>
+
+    <label for="annRu">Текст по-русски</label>
+    <textarea id="annRu" data-count="cntAnnRu"></textarea>
+    <div class="count" id="cntAnnRu"></div>
+
+    <label for="annUz">Текст по-узбекски</label>
+    <textarea id="annUz" data-count="cntAnnUz"></textarea>
+    <div class="count" id="cntAnnUz"></div>
+
+    <div class="row">
+      <button class="primary" id="annSend">Отправить объявление</button>
+      <span class="msg" id="annMsg" role="status"></span>
+    </div>
+    <progress id="annProgress" max="1" value="0" hidden></progress>
+  </div>
+
+  <h2>Готовые тексты</h2>
+  <p class="lead">Эти тексты уходят сами: когда ребёнок пришёл или отсутствует, при напоминании об оплате. В тексте можно использовать переменные в фигурных скобках, они подставятся автоматически.</p>
+  <div id="templates"></div>
+
+  <h2>Проверка</h2>
+  <div class="card">
+    <p class="hint">Отправьте тестовое СМС на свой номер. Если оно пришло, телефон-шлюз работает.</p>
+    <label for="testPhone">Номер телефона</label>
+    <input id="testPhone" type="tel" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="off">
+    <div class="row">
+      <button id="testSend">Отправить тест</button>
+      <span class="msg" id="testMsg" role="status"></span>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  // Оценка числа СМС: латиница 160 знаков (153 в составном), остальное 70 (67 в составном).
+  // Имена в {name} и сумма заранее неизвестны, поэтому цифра приблизительная.
+  function estimate(text) {
+    var len = text.length;
+    if (len === 0) return { len: 0, parts: 0, uc: false };
+    var uc = /[^\x00-\x7F]/.test(text);
+    var single = uc ? 70 : 160;
+    var multi = uc ? 67 : 153;
+    var parts = len <= single ? 1 : Math.ceil(len / multi);
+    return { len: len, parts: parts, uc: uc };
+  }
+
+  function attachCounter(area) {
+    var out = document.getElementById(area.getAttribute('data-count'));
+    function update() {
+      var e = estimate(area.value);
+      if (!e.len) { out.textContent = ''; out.className = 'count'; return; }
+      out.textContent = 'Знаков: ' + e.len + ', примерно СМС: ' + e.parts + (e.uc ? ' (с кириллицей короче: 70 знаков)' : '');
+      out.className = 'count' + (e.parts > 2 ? ' long' : '');
+    }
+    area.addEventListener('input', update);
+    update();
+  }
+
+  function el(tag, attrs, children) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else n.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function (c) { n.appendChild(c); });
+    return n;
+  }
+
+  function api(method, url, body) {
+    var opts = { method: method, headers: {}, credentials: 'same-origin' };
+    if (body !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok || data.ok === false) throw new Error(data.error || ('Ошибка ' + r.status));
+        return data;
+      });
+    });
+  }
+
+  function say(node, text, kind) {
+    node.textContent = text;
+    node.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  // ---------- Объявление ----------
+  var annRu = document.getElementById('annRu');
+  var annUz = document.getElementById('annUz');
+  var annMsg = document.getElementById('annMsg');
+  var annBtn = document.getElementById('annSend');
+  var annProgress = document.getElementById('annProgress');
+  attachCounter(annRu);
+  attachCounter(annUz);
+
+  api('GET', '/api/sms/groups').then(function (d) {
+    var sel = document.getElementById('annGroup');
+    (d.groups || []).forEach(function (g) {
+      var o = document.createElement('option');
+      o.value = g;
+      o.textContent = g;
+      sel.appendChild(o);
+    });
+  }).catch(function () { /* список групп не обязателен */ });
+
+  var pollTimer = null;
+  function poll() {
+    api('GET', '/api/announce/status').then(function (s) {
+      var done = s.sent + s.failed;
+      annProgress.hidden = false;
+      annProgress.max = Math.max(s.total, 1);
+      annProgress.value = done;
+      if (s.running) {
+        say(annMsg, 'Отправлено ' + done + ' из ' + s.total + (s.failed ? ', не доставлено ' + s.failed : ''), '');
+        pollTimer = setTimeout(poll, 4000);
+      } else {
+        annBtn.disabled = false;
+        say(annMsg, 'Готово: отправлено ' + s.sent + ' из ' + s.total + (s.failed ? ', не удалось ' + s.failed : ''), s.failed ? 'err' : 'ok');
+      }
+    }).catch(function () { pollTimer = setTimeout(poll, 8000); });
+  }
+
+  annBtn.addEventListener('click', function () {
+    var ru = annRu.value.trim();
+    var uz = annUz.value.trim();
+    var group = document.getElementById('annGroup').value;
+    if (!ru && !uz) { say(annMsg, 'Напишите текст хотя бы на одном языке', 'err'); return; }
+    var who = group ? 'группе «' + group + '»' : 'всем родителям';
+    if (!window.confirm('Отправить объявление ' + who + '? Это СМС, их нельзя вернуть.')) return;
+    annBtn.disabled = true;
+    say(annMsg, 'Запускаю рассылку…', '');
+    api('POST', '/api/announce', { ru: ru, uz: uz, group: group }).then(function (r) {
+      say(annMsg, 'Рассылка запущена: ' + r.recipients + ' родителей, примерно ' + r.minutes + ' мин.' +
+        (r.noPhone ? ' Без номера: ' + r.noPhone + '.' : ''), 'ok');
+      poll();
+    }).catch(function (e) {
+      annBtn.disabled = false;
+      say(annMsg, e.message, 'err');
+    });
+  });
+
+  // ---------- Готовые тексты ----------
+  var box = document.getElementById('templates');
+
+  function renderTemplate(t) {
+    var ruId = 'ru_' + t.key, uzId = 'uz_' + t.key;
+    var ru = el('textarea', { id: ruId, 'data-count': 'c_' + ruId });
+    var uz = el('textarea', { id: uzId, 'data-count': 'c_' + uzId });
+    ru.value = t.ru;
+    uz.value = t.uz;
+    var msg = el('span', { 'class': 'msg', role: 'status' });
+    var save = el('button', { 'class': 'primary', type: 'button', text: 'Сохранить' });
+    var reset = el('button', { type: 'button', text: 'Вернуть стандартный текст' });
+
+    var title = el('h3', { text: t.title });
+    if (t.custom) title.appendChild(el('span', { 'class': 'badge', text: 'изменён' }));
+
+    var card = el('div', { 'class': 'card' }, [
+      title,
+      el('p', { 'class': 'hint', text: 'Переменные: ' + t.hint }),
+      el('div', { 'class': 'grid2' }, [
+        el('div', {}, [el('label', { 'for': ruId, text: 'По-русски' }), ru, el('div', { 'class': 'count', id: 'c_' + ruId })]),
+        el('div', {}, [el('label', { 'for': uzId, text: 'По-узбекски' }), uz, el('div', { 'class': 'count', id: 'c_' + uzId })])
+      ]),
+      el('div', { 'class': 'row' }, [save, reset, msg])
+    ]);
+    box.appendChild(card);
+    attachCounter(ru);
+    attachCounter(uz);
+
+    save.addEventListener('click', function () {
+      save.disabled = true;
+      api('POST', '/api/templates', { key: t.key, ru: ru.value, uz: uz.value }).then(function () {
+        say(msg, 'Сохранено', 'ok');
+        if (!title.querySelector('.badge')) title.appendChild(el('span', { 'class': 'badge', text: 'изменён' }));
+      }).catch(function (e) { say(msg, e.message, 'err'); })
+        .then(function () { save.disabled = false; });
+    });
+
+    reset.addEventListener('click', function () {
+      if (!window.confirm('Вернуть стандартные тексты для «' + t.title + '»?')) return;
+      api('DELETE', '/api/templates/' + encodeURIComponent(t.key)).then(function () {
+        ru.value = t.defaultRu;
+        uz.value = t.defaultUz;
+        ru.dispatchEvent(new Event('input'));
+        uz.dispatchEvent(new Event('input'));
+        var b = title.querySelector('.badge');
+        if (b) b.remove();
+        say(msg, 'Возвращён стандартный текст', 'ok');
+      }).catch(function (e) { say(msg, e.message, 'err'); });
+    });
+  }
+
+  api('GET', '/api/templates').then(function (d) {
+    d.templates.forEach(renderTemplate);
+  }).catch(function (e) {
+    box.appendChild(el('p', { 'class': 'msg err', text: 'Не удалось загрузить тексты: ' + e.message }));
+  });
+
+  // ---------- Тест ----------
+  var testBtn = document.getElementById('testSend');
+  var testMsg = document.getElementById('testMsg');
+  testBtn.addEventListener('click', function () {
+    var phone = document.getElementById('testPhone').value.trim();
+    if (!phone) { say(testMsg, 'Введите номер телефона', 'err'); return; }
+    testBtn.disabled = true;
+    say(testMsg, 'Отправляю…', '');
+    api('POST', '/api/sms/test', { phone: phone }).then(function () {
+      say(testMsg, 'Отправлено. СМС должно прийти в течение минуты.', 'ok');
+    }).catch(function (e) { say(testMsg, e.message, 'err'); })
+      .then(function () { testBtn.disabled = false; });
+  });
+
+  // Если рассылка уже идёт (страницу перезагрузили), показать прогресс
+  api('GET', '/api/announce/status').then(function (s) {
+    if (s.running) { annBtn.disabled = true; poll(); }
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>
