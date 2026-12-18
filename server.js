@@ -23,6 +23,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 app.set('trust proxy', 1); // Render стоит за прокси: нужно, чтобы cookie получали флаг Secure
 app.use(cors());
 app.use(express.json());
+const announcementsRouter = require('./announcements');
+app.use('/api/announcements', announcementsRouter);
+
 
 // Адрес для сервисов мониторинга (UptimeRobot и т.п.): без пароля, ничего не раскрывает.
 // Регулярные запросы сюда не дают бесплатному серверу Render «заснуть».
