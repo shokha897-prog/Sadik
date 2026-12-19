@@ -14,7 +14,8 @@ const {
   setPayment,
   reviewReceipt,
   getFileLink,
-  scheduleNotify
+  scheduleNotify,
+  verifyTrustedDeviceToken
 } = require('./bot');
 
 const app = express();
@@ -30,10 +31,13 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 
 /* ───────── Вход по паролю (страница login.html) ─────────
    Задайте PANEL_PASSWORD в переменных окружения на хостинге.
-   После входа браузер получает подписанную cookie на 30 дней. */
+   После входа (или перехода по кнопке из бота) браузер получает
+   подписанную cookie, чтобы устройство запомнилось и больше не просило пароль. */
 const PANEL_PASSWORD = process.env.PANEL_PASSWORD;
 const SESSION_COOKIE = 'panel_session';
+const DEVICE_COOKIE = 'sadik_device';
 const SESSION_DAYS = 30;
+const DEVICE_DAYS = 365;
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const safeEqual = (a, b) => crypto.timingSafeEqual(sha(a), sha(b));
@@ -45,6 +49,7 @@ function makeToken() {
 }
 
 function validToken(token) {
+  if (!PANEL_PASSWORD) return false;
   const [exp, sig] = String(token || '').split('.');
   if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) < Date.now()) return false;
   return safeEqual(sig, sign(exp));
@@ -53,6 +58,11 @@ function validToken(token) {
 function getCookie(req, name) {
   const part = String(req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(name + '='));
   return part ? decodeURIComponent(part.slice(name.length + 1)) : '';
+}
+
+function hasTrustedDevice(req) {
+  const deviceToken = getCookie(req, DEVICE_COOKIE);
+  return Boolean(deviceToken && verifyTrustedDeviceToken(deviceToken));
 }
 
 // Защита от подбора пароля: не больше 8 неудачных попыток за 15 минут с одного адреса
@@ -66,9 +76,24 @@ function tooManyAttempts(ip) {
 
 const cookieOptions = (req) => ({ httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/' });
 
+// Вход администратора по кнопке из Telegram-бота + запоминание устройства на 1 год
+app.get('/auth/device', (req, res) => {
+  const token = String(req.query.token || '');
+  const data = verifyTrustedDeviceToken(token);
+  if (!data) {
+    return res.status(403).send('Ссылка недействительна или устарела. Откройте меню /start в боте заново.');
+  }
+
+  res.cookie(DEVICE_COOKIE, token, { ...cookieOptions(req), maxAge: DEVICE_DAYS * 86400000 });
+  if (PANEL_PASSWORD) {
+    res.cookie(SESSION_COOKIE, makeToken(), { ...cookieOptions(req), maxAge: SESSION_DAYS * 86400000 });
+  }
+  return res.redirect('/');
+});
+
 app.get('/login', (req, res) => {
   if (!PANEL_PASSWORD) return res.status(503).send('Сайт закрыт: задайте PANEL_PASSWORD на хостинге');
-  if (validToken(getCookie(req, SESSION_COOKIE))) return res.redirect('/');
+  if (validToken(getCookie(req, SESSION_COOKIE)) || hasTrustedDevice(req)) return res.redirect('/');
   res.sendFile(path.join(__dirname, 'login.html'));
 });
 
@@ -87,10 +112,12 @@ app.post('/login', (req, res) => {
 
 app.get('/logout', (req, res) => {
   res.clearCookie(SESSION_COOKIE, cookieOptions(req));
+  res.clearCookie(DEVICE_COOKIE, cookieOptions(req));
   res.redirect('/login');
 });
 
 app.use((req, res, next) => {
+  if (hasTrustedDevice(req)) return next();
   if (!PANEL_PASSWORD) return res.status(503).send('Сайт закрыт: задайте PANEL_PASSWORD на хостинге');
   if (validToken(getCookie(req, SESSION_COOKIE))) return next();
   // Старый способ (окно браузера с паролем) оставлен для совместимости

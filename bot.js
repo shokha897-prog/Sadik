@@ -65,7 +65,7 @@ async function safeSendToParent(child, text) {
   return sendSms(child.ParentPhone, text);
 }
 
-// Сообщение сотруднику: в Telegram, а если не вышло или бот не привязан, то СМС
+// Сообщение сотруднику: строго в Telegram (без СМС)
 async function sendToStaff(person, text) {
   if (bot && person.ChatID) {
     try {
@@ -75,7 +75,6 @@ async function sendToStaff(person, text) {
       console.error(`[staff-notify] ${person.FullName}:`, e.message);
     }
   }
-  if (person.Phone) return sendSms(person.Phone, text);
   return false;
 }
 staff.setSender(sendToStaff);
@@ -87,7 +86,7 @@ async function allowedGroupsFor(chatId) {
   if (u.Role === 'admin') return null;
   if (u.Role !== 'teacher') return [];
   const linked = await staff.staffByChat(chatId).catch(() => null);
-  return staff.splitGroups((linked && linked.Group) || u.Group);
+  return staff.splitGroups(u.Group || (linked && linked.Group));
 }
 
 async function canAccessGroup(chatId, group) {
@@ -290,11 +289,12 @@ async function sendStaffMenu(chatId, user) {
 
 async function sendRoleChoice(chatId, fullName) {
   await bot.sendMessage(chatId,
-    `👋 Здравствуйте, ${fullName}!\nЭтот бот предназначен для сотрудников детского сада.\n\nВыберите вашу роль:`,
+    `👋 Здравствуйте, ${fullName}!\nЭтот бот предназначен для сотрудников детского сада.\n\nВыберите, как вы хотите войти:`,
     {
       reply_markup: {
         inline_keyboard: [
-          [{ text: '👩‍🏫 Я воспитатель', callback_data: 'role_teacher_req' }],
+          [{ text: '🔗 Я сотрудник — найти себя в списке', callback_data: 'staff_self_list' }],
+          [{ text: '👩‍🏫 Я воспитатель (запрос админу)', callback_data: 'role_teacher_req' }],
           [{ text: '🛡 Я администратор', callback_data: 'role_admin_req' }]
         ]
       }
@@ -354,6 +354,78 @@ function initBot() {
     await bot.answerCallbackQuery(query.id).catch(() => {});
 
     try {
+      // 0. Самостоятельная привязка сотрудника: выбор себя и своей группы
+      if (data === 'staff_self_list') {
+        const free = await staff.unlinkedStaff();
+        if (!free.length) {
+          return bot.sendMessage(chatId, 'Все сотрудники из списка уже привязаны. Обратитесь к администратору.');
+        }
+        const buttons = free.map(s => [{
+          text: `👤 ${s.FullName}${s.Position ? ` (${s.Position})` : ''}`,
+          callback_data: `self_link_${s.ID}`
+        }]);
+        return bot.sendMessage(chatId, 'Выберите себя из списка сотрудников:', {
+          reply_markup: { inline_keyboard: buttons }
+        });
+      }
+
+      if (data.startsWith('self_link_')) {
+        const staffId = data.slice('self_link_'.length);
+        const s = await staff.linkChat(staffId, chatId);
+        if (!s) return bot.sendMessage(chatId, 'Не удалось найти запись. Попробуйте снова.');
+
+        // Спрашиваем группу даже если она уже указана в таблице Staff
+        const groups = await getGroupList();
+        const buttons = groups.map((g, i) => [{ text: `📋 ${g}`, callback_data: `self_grp_${i}` }]);
+        buttons.push([{ text: '👤 Я не воспитатель (другая должность)', callback_data: 'self_grp_none' }]);
+
+        const currentNote = s.Group ? `\n(В таблице сейчас указана группа: ${s.Group})` : '';
+        await bot.sendMessage(chatId,
+          `✅ Вы выбрали: ${s.FullName}${s.Position ? ` (${s.Position})` : ''}${currentNote}\n\n` +
+          `Теперь выберите вашу группу:`,
+          { reply_markup: { inline_keyboard: buttons } }
+        );
+        return;
+      }
+
+      if (data.startsWith('self_grp_')) {
+        const raw = data.slice('self_grp_'.length);
+        const linked = await staff.staffByChat(chatId).catch(() => null);
+        const staffName = linked ? linked.FullName : (nameOf(query.from) || 'Сотрудник');
+
+        if (raw === 'none') {
+          await notifyAdmins(
+            `🔗 Сотрудник привязал Telegram: ${staffName}` +
+            (linked && linked.Position ? ` (${linked.Position})` : '') +
+            ' — без группы'
+          ).catch(() => {});
+          return bot.sendMessage(chatId,
+            `✅ Готово, ${staffName}!\nТеперь уведомления о посещаемости, опозданиях и зарплате будут приходить сюда.`
+          );
+        }
+
+        const group = (await getGroupList())[Number(raw)];
+        if (!group) return bot.sendMessage(chatId, 'Группа не найдена. Попробуйте снова.');
+
+        const users = await getRows('Users');
+        const user = users.find(u => u.ChatID === chatId);
+        if (user) {
+          await updateRow('Users', user._rowIndex, [user.ChatID, user.Name, 'teacher', group, user.Username || '']);
+        }
+        await staff.assignGroup(chatId, group);
+
+        await notifyAdmins(
+          `🔗 Сотрудник привязал Telegram: ${staffName}` +
+          (linked && linked.Position ? ` (${linked.Position})` : '') +
+          `, группа: «${group}»`
+        ).catch(() => {});
+
+        await bot.sendMessage(chatId,
+          `✅ Готово, ${staffName}!\nВаша группа: «${group}».\nТеперь уведомления о вашей посещаемости, опозданиях и зарплате будут приходить сюда.`
+        );
+        return sendStaffMenu(chatId, { ChatID: chatId, Name: staffName, Role: 'teacher', Group: group });
+      }
+
       // 1. Запрос роли воспитателя
       if (data === 'role_teacher_req') {
         const users = await getRows('Users');
@@ -480,8 +552,13 @@ function initBot() {
       if (data === 'menu_payments') {
         if (!(await isStaff(chatId))) return;
         const children = await getRows('Children');
-        const groups = [...new Set(children.map(c => c.Group).filter(Boolean))];
-        if (groups.length === 0) return bot.sendMessage(chatId, 'Список детей пуст.');
+        const allowed = await allowedGroupsFor(chatId);
+        const groups = [...new Set(children.map(c => c.Group).filter(Boolean))].filter(g => allowed === null || allowed.includes(g));
+        if (groups.length === 0) {
+          return bot.sendMessage(chatId, allowed !== null && allowed.length === 0
+            ? 'Вам ещё не назначена группа. Попросите администратора назначить вашу группу.'
+            : 'Список детей пуст.');
+        }
         const buttons = groups.map(g => [{ text: `💳 ${g}`, callback_data: `pay_grp_${g}` }]);
         return bot.sendMessage(chatId, `Выберите группу для отметки оплаты за ${getCurrentMonthStr()}:`, {
           reply_markup: { inline_keyboard: buttons }
@@ -491,6 +568,7 @@ function initBot() {
       if (data.startsWith('pay_grp_')) {
         if (!(await isStaff(chatId))) return;
         const group = data.replace('pay_grp_', '');
+        if (!(await canAccessGroup(chatId, group))) return bot.sendMessage(chatId, '⛔ Эта группа вам не назначена.');
         return sendPaymentList(chatId, group);
       }
 
@@ -502,6 +580,7 @@ function initBot() {
         const children = await getRows('Children');
         const child = children.find(c => c.ID === childId);
         if (!child) return;
+        if (!(await canAccessGroup(chatId, child.Group))) return bot.sendMessage(chatId, '⛔ Эта группа вам не назначена.');
 
         const payments = await getRows('Payments');
         const existing = payments.find(p => p.Month === month && p.ChildID === childId);
@@ -574,7 +653,7 @@ function initBot() {
           `📨 Уведомления сотрудникам (опоздали или не пришли): ${r.total}\n` +
           `Отправлено: ${r.sent}` +
           (r.already ? `\nУже отправлялись: ${r.already}` : '') +
-          (r.noContact ? `\nНет Telegram и телефона: ${r.noContact}` : '') +
+          (r.noContact ? `\nНет Telegram: ${r.noContact}` : '') +
           (r.failed ? `\nНе доставлено: ${r.failed}` : ''));
       }
 
@@ -587,7 +666,7 @@ function initBot() {
         if (!(await isAdmin(chatId))) return;
         userStates.set(chatId, { step: 'awaiting_staff_announce' });
         return bot.sendMessage(chatId,
-          '📣 Пришлите текст объявления одним сообщением. Оно уйдёт всем сотрудникам: в Telegram, а если бот не привязан, по СМС.',
+          '📣 Пришлите текст объявления одним сообщением. Оно уйдёт всем сотрудникам в Telegram.',
           { reply_markup: { inline_keyboard: [[{ text: '❌ Отмена', callback_data: 'cancel_state' }]] } });
       }
 
@@ -691,7 +770,7 @@ async function handleStaffAnnouncement(msg) {
   const r = await staff.announce({ text });
   return bot.sendMessage(chatId,
     `✅ Объявление отправлено.\nПолучили: ${r.sent} из ${r.total}` +
-    (r.noContact ? `\nНет Telegram и телефона: ${r.noContact}` : '') +
+    (r.noContact ? `\nНет Telegram: ${r.noContact}` : '') +
     (r.failed ? `\nНе доставлено: ${r.failed}` : ''));
 }
 
