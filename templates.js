@@ -21,8 +21,8 @@ const DEFAULTS = {
   attendance_absent: {
     title: 'Ребёнок отсутствует',
     hint: '{name}, {date}',
-    ru: '{name} сегодня ({date}) отсутствует в детском саду. Если вы не предупреждали воспитателя, свяжитесь с нами.',
-    uz: "{name} bugun ({date}) bog'chada yo'q. Agar tarbiyachini ogohlantirmagan bo'lsangiz, biz bilan bog'laning.",
+    ru: 'Сегодня ({date}) ваш ребёнок {name} не пришёл в детский сад. Пожалуйста, свяжитесь с нами, чтобы уточнить причину.',
+    uz: "Bugun ({date}) farzandingiz {name} bog'chaga kelmadi. Sababini aniqlashtirish uchun biz bilan bog'laning.",
   },
   payment_due_note: {
     title: 'Приписка к «пришёл», если не оплачено',
@@ -35,6 +35,18 @@ const DEFAULTS = {
     hint: '{name}, {month}, {fee}',
     ru: 'Напоминаем об оплате за {name} за {month}. {fee}',
     uz: "{name} uchun {month} to'lovini eslatib o'tamiz. {fee}",
+  },
+  staff_late: {
+    title: 'Сотруднику: опоздание',
+    hint: '{name}, {date}, {lateCount}, {month}',
+    ru: '{name}, сегодня ({date}) вы опоздали на работу. Опозданий в {month}: {lateCount}. Пожалуйста, не опаздывайте: пропущенный день не оплачивается и вычитается из зарплаты.',
+    uz: "{name}, bugun ({date}) ishga kechikdingiz. {month} oyida kechikishlar: {lateCount}. Iltimos, kechikmang: kelmagan kun to'lanmaydi va oylikdan ushlab qolinadi.",
+  },
+  staff_absent: {
+    title: 'Сотруднику: не пришёл',
+    hint: '{name}, {date}, {month}, {amount}, {deduction}, {net}',
+    ru: '{name}, сегодня ({date}) вы не вышли на работу. Этот день не будет оплачен: из зарплаты за {month} удерживается {amount} сум. Всего удержано: {deduction} сум, к выплате: {net} сум. Если это ошибка, свяжитесь с администратором.',
+    uz: "{name}, bugun ({date}) ishga chiqmadingiz. Bu kun to'lanmaydi: {month} oyligidan {amount} so'm ushlab qolinadi. Jami ushlanma: {deduction} so'm, to'lanadigan summa: {net} so'm. Xato bo'lsa, ma'muriyat bilan bog'laning.",
   },
   payment_received: {
     title: 'Оплата получена',

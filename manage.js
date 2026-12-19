@@ -6,6 +6,8 @@ const { sendAnnouncement } = require('./announce');
 module.exports = (app) => {
   // Оплата за сад и транспорт (маршруты /api/pay/*)
   require('./payments')(app);
+  // Сотрудники: перекличка, удержания из зарплаты, объявления (маршруты /api/staff*)
+  require('./staff').register(app);
 
   const route = (method, url, fn) => app[method](url, async (req, res) => {
     try { await fn(req, res); } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }

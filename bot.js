@@ -2,6 +2,7 @@ const TelegramBot = require('node-telegram-bot-api');
 const { getRows, appendRow, updateRow } = require('./sheets');
 const { sendSms } = require('./sms');
 const { renderFor } = require('./templates');
+const staff = require('./staff');
 
 let bot = null;
 let schedulerStarted = false;
@@ -64,20 +65,56 @@ async function safeSendToParent(child, text) {
   return sendSms(child.ParentPhone, text);
 }
 
+// Сообщение сотруднику: в Telegram, а если не вышло или бот не привязан, то СМС
+async function sendToStaff(person, text) {
+  if (bot && person.ChatID) {
+    try {
+      await bot.sendMessage(person.ChatID, text);
+      return true;
+    } catch (e) {
+      console.error(`[staff-notify] ${person.FullName}:`, e.message);
+    }
+  }
+  if (person.Phone) return sendSms(person.Phone, text);
+  return false;
+}
+staff.setSender(sendToStaff);
+
+// Какие группы доступны пользователю: администратору все (null), воспитателю только свои
+async function allowedGroupsFor(chatId) {
+  const u = (await getRows('Users')).find(x => x.ChatID === String(chatId));
+  if (!u) return [];
+  if (u.Role === 'admin') return null;
+  if (u.Role !== 'teacher') return [];
+  const linked = await staff.staffByChat(chatId).catch(() => null);
+  return staff.splitGroups((linked && linked.Group) || u.Group);
+}
+
+async function canAccessGroup(chatId, group) {
+  const allowed = await allowedGroupsFor(chatId);
+  return allowed === null || allowed.includes(group);
+}
+
+async function getGroupList() {
+  return [...new Set((await getRows('Children')).map(c => c.Group).filter(Boolean))];
+}
+
 // Подтверждение родителю, когда оплата отмечена
 async function notifyParentPayment(child, month = getCurrentMonthStr()) {
   return safeSendToParent(child, await renderFor(child, 'payment_received', { month }));
 }
 
 /**
- * Отправляет родителям уведомление о посещаемости ТОЛЬКО для отсутствующих детей ('absent').
- * Пришедшие ('present') и дети без отметки пропускаются.
+ * Отправляет СМС родителям детей, которых сегодня нет («не пришёл»).
+ * Пришедшие и дети без отметки пропускаются. group не указан — рассылка по всем группам.
  */
-async function sendAttendanceNotifications({ childId = null, group = null, date = getTodayStr(), by = null, exceptChatId = null, onlyAbsent = true } = {}) {
+async function sendAttendanceNotifications({ childId = null, group = null, date = getTodayStr(), by = null, exceptChatId = null } = {}) {
   const children = (await getRows('Children')).filter(c => (!group || c.Group === group) && (!childId || c.ID === childId));
   const attendance = (await getRows('Attendance')).filter(a => a.Date === date);
+  const payments = await getRows('Payments');
+  const month = date.slice(0, 7);
 
-  const result = { total: children.length, sent: 0, already: 0, notLinked: 0, failed: 0, unmarked: 0, skippedPresent: 0 };
+  const result = { total: children.length, sent: 0, already: 0, notLinked: 0, failed: 0, unmarked: 0, present: 0 };
 
   for (const child of children) {
     const rec = attendance.find(a => a.ChildID === child.ID);
@@ -85,9 +122,9 @@ async function sendAttendanceNotifications({ childId = null, group = null, date 
       result.unmarked++;
       continue;
     }
-    // Отправляем СМС только отсутствующим
-    if (onlyAbsent && rec.Status !== 'absent') {
-      result.skippedPresent++;
+    // Родителям детей, которые пришли, СМС не отправляем: уведомляем только об отсутствии
+    if (rec.Status === 'present') {
+      result.present++;
       continue;
     }
     if (!child.ParentPhone) {
@@ -100,7 +137,14 @@ async function sendAttendanceNotifications({ childId = null, group = null, date 
       continue;
     }
 
-    const text = await renderFor(child, 'attendance_absent', { date });
+    let text;
+    if (rec.Status === 'present') {
+      text = await renderFor(child, 'attendance_present', { date });
+      const paid = payments.some(p => p.Month === month && p.ChildID === child.ID && p.Status === 'paid');
+      if (!paid) text += '\n' + await renderFor(child, 'payment_due_note', { month });
+    } else {
+      text = await renderFor(child, 'attendance_absent', { date });
+    }
 
     if (await safeSendToParent(child, text)) {
       notifiedAttendance.add(key);
@@ -114,7 +158,7 @@ async function sendAttendanceNotifications({ childId = null, group = null, date 
 
   if (by && result.sent > 0) {
     await notifyAdmins(
-      `📨 ${by} отправил СМС отсутствующим${group ? ` (группа ${group}, ${date})` : ` (${date})`}.\n` +
+      `📨 ${by} отправил СМС родителям отсутствующих${group ? ` (группа ${group}, ${date})` : ` (${date})`}.\n` +
       `Отправлено родителям: ${result.sent}` +
       (result.notLinked ? `, без номера: ${result.notLinked}` : '') +
       (result.failed ? `, ошибок: ${result.failed}` : ''),
@@ -124,14 +168,14 @@ async function sendAttendanceNotifications({ childId = null, group = null, date 
   return result;
 }
 
-// Автоотправка через минуту после отметки «Нет» (чтобы успеть исправить ошибку)
+// Автоотправка через минуту после последней отметки (чтобы успеть исправить ошибку)
 const pending = new Map();
 function scheduleNotify(childId, date) {
   if (date !== getTodayStr()) return;
   clearTimeout(pending.get(childId));
   pending.set(childId, setTimeout(() => {
     pending.delete(childId);
-    sendAttendanceNotifications({ childId, date, onlyAbsent: true }).catch(e => console.error('[auto-notify]', e.message));
+    sendAttendanceNotifications({ childId, date }).catch(e => console.error('[auto-notify]', e.message));
   }, 60000));
 }
 
@@ -164,10 +208,9 @@ async function runSchedule() {
 }
 
 function attendanceSummaryText(group, r) {
-  const lines = [`📨 СМС об отсутствии отправлены${group ? ` (группа ${group})` : ''}`];
+  const lines = [`📨 СМС родителям отсутствующих детей${group ? ` (группа ${group})` : ''}`];
   lines.push(`Отправлено родителям: ${r.sent}`);
   if (r.already) lines.push(`Уже отправлялись раньше: ${r.already}`);
-  if (r.skippedPresent) lines.push(`Пришли (пропущены): ${r.skippedPresent}`);
   if (r.notLinked) lines.push(`Нет номера телефона родителя: ${r.notLinked}`);
   if (r.failed) lines.push(`Не удалось отправить: ${r.failed}`);
   if (r.unmarked) lines.push(`Без отметки (пропущены): ${r.unmarked}`);
@@ -231,9 +274,14 @@ async function sendStaffMenu(chatId, user) {
     {
       reply_markup: {
         inline_keyboard: [
-          [{ text: '📋 Перекличка на сегодня', callback_data: 'menu_attendance' }],
+          [{ text: '📋 Перекличка детей на сегодня', callback_data: 'menu_attendance' }],
           [{ text: '💳 Отметить оплату за месяц', callback_data: 'menu_payments' }],
-          [{ text: '📢 Напомнить не оплатившим (СМС)', callback_data: 'menu_remind_debtors' }]
+          [{ text: '📢 Напомнить не оплатившим (СМС)', callback_data: 'menu_remind_debtors' }],
+          ...(user.Role === 'admin' ? [
+            [{ text: '👥 Перекличка сотрудников', callback_data: 'menu_staff' }],
+            [{ text: '📣 Объявление сотрудникам', callback_data: 'menu_staff_announce' }],
+            [{ text: '👩‍🏫 Воспитатели и группы', callback_data: 'menu_teachers' }]
+          ] : [])
         ]
       }
     }
@@ -362,6 +410,7 @@ function initBot() {
           await updateRow('Users', targetUser._rowIndex, [targetUser.ChatID, targetUser.Name, 'teacher', targetUser.Group, targetUser.Username]);
           await bot.sendMessage(targetChatId, '✅ Вам выдан доступ воспитателя! Нажмите /start для открытия меню.');
           await bot.sendMessage(chatId, `✅ ${targetUser.Name} назначен(а) воспитателем.`);
+          await sendTeacherAssign(chatId, targetChatId);
         }
         return;
       }
@@ -370,8 +419,13 @@ function initBot() {
       if (data === 'menu_attendance') {
         if (!(await isStaff(chatId))) return;
         const children = await getRows('Children');
-        const groups = [...new Set(children.map(c => c.Group).filter(Boolean))];
-        if (groups.length === 0) return bot.sendMessage(chatId, 'Сначала добавьте детей на сайте или в таблице.');
+        const allowed = await allowedGroupsFor(chatId);
+        const groups = [...new Set(children.map(c => c.Group).filter(Boolean))].filter(g => allowed === null || allowed.includes(g));
+        if (groups.length === 0) {
+          return bot.sendMessage(chatId, allowed !== null && allowed.length === 0
+            ? 'Вам ещё не назначена группа. Попросите администратора назначить вашу группу.'
+            : 'Сначала добавьте детей на сайте или в таблице.');
+        }
         const buttons = groups.map(g => [{ text: `📋 ${g}`, callback_data: `att_grp_${g}` }]);
         return bot.sendMessage(chatId, 'Выберите группу для переклички:', {
           reply_markup: { inline_keyboard: buttons }
@@ -381,6 +435,7 @@ function initBot() {
       if (data.startsWith('att_grp_')) {
         if (!(await isStaff(chatId))) return;
         const group = data.replace('att_grp_', '');
+        if (!(await canAccessGroup(chatId, group))) return bot.sendMessage(chatId, '⛔ Эта группа вам не назначена.');
         return sendAttendanceList(chatId, group);
       }
 
@@ -392,30 +447,29 @@ function initBot() {
         const children = await getRows('Children');
         const child = children.find(c => c.ID === childId);
         if (!child) return;
+        if (!(await canAccessGroup(chatId, child.Group))) return bot.sendMessage(chatId, '⛔ Эта группа вам не назначена.');
 
         const attendance = await getRows('Attendance');
         const existing = attendance.find(a => a.Date === today && a.ChildID === childId);
         const marker = nameOf(query.from);
 
-        let nextStatus = 'present';
-        // Записываем отметку; СМС уйдёт через минуту ТОЛЬКО если ребёнок не пришёл (absent).
+        // Записываем отметку; родителям СМС уйдёт через минуту или по кнопке «Отправить родителям».
         if (!existing) {
-          await appendRow('Attendance', [today, child.ID, child.FullName, child.Group, nextStatus, marker, new Date().toISOString()]);
+          await appendRow('Attendance', [today, child.ID, child.FullName, child.Group, 'present', marker, new Date().toISOString()]);
         } else {
-          nextStatus = existing.Status === 'present' ? 'absent' : 'present';
+          const nextStatus = existing.Status === 'present' ? 'absent' : 'present';
           await updateRow('Attendance', existing._rowIndex, [today, child.ID, child.FullName, child.Group, nextStatus, marker, new Date().toISOString()]);
         }
-        if (nextStatus === 'absent') {
-          scheduleNotify(child.ID, today);
-        }
+        scheduleNotify(child.ID, today);
         return sendAttendanceList(chatId, group, query.message.message_id);
       }
 
       if (data.startsWith('att_send_')) {
         if (!(await isStaff(chatId))) return;
         const group = data.slice('att_send_'.length);
-        await bot.sendMessage(chatId, '⏳ Отправляю СМС родителям отсутствующих детей...');
-        const r = await sendAttendanceNotifications({ group, date: getTodayStr(), by: nameOf(query.from), exceptChatId: chatId, onlyAbsent: true });
+        if (!(await canAccessGroup(chatId, group))) return bot.sendMessage(chatId, '⛔ Эта группа вам не назначена.');
+        await bot.sendMessage(chatId, '⏳ Отправляю СМС родителям, это может занять несколько минут…');
+        const r = await sendAttendanceNotifications({ group, date: getTodayStr(), by: nameOf(query.from), exceptChatId: chatId });
         if (r.unmarked === r.total) {
           return bot.sendMessage(chatId, 'Сначала отметьте детей: нажимайте на имя, пока не появится ✅ или ❌.');
         }
@@ -494,6 +548,86 @@ function initBot() {
         );
       }
 
+      // 5. Перекличка сотрудников (только администратор)
+      if (data === 'menu_staff') {
+        if (!(await isAdmin(chatId))) return;
+        return sendStaffList(chatId);
+      }
+
+      if (data.startsWith('st_tg_')) {
+        if (!(await isAdmin(chatId))) return;
+        const staffId = data.slice('st_tg_'.length);
+        const date = getTodayStr();
+        const cur = (await staff.listStaffToday(date)).find(s => s.ID === staffId);
+        if (!cur) return;
+        // ⬜ нет отметки → ✅ пришёл → ⏰ опоздал → ❌ не пришёл → ✅
+        const next = { none: 'present', present: 'late', late: 'absent', absent: 'present' }[cur.status];
+        await staff.setAttendance({ staffId, date, status: next, by: nameOf(query.from) });
+        return sendStaffList(chatId, query.message.message_id);
+      }
+
+      if (data === 'st_notify') {
+        if (!(await isAdmin(chatId))) return;
+        await bot.sendMessage(chatId, '⏳ Отправляю уведомления…');
+        const r = await staff.notifyAll(getTodayStr());
+        return bot.sendMessage(chatId,
+          `📨 Уведомления сотрудникам (опоздали или не пришли): ${r.total}\n` +
+          `Отправлено: ${r.sent}` +
+          (r.already ? `\nУже отправлялись: ${r.already}` : '') +
+          (r.noContact ? `\nНет Telegram и телефона: ${r.noContact}` : '') +
+          (r.failed ? `\nНе доставлено: ${r.failed}` : ''));
+      }
+
+      if (data === 'st_salary') {
+        if (!(await isAdmin(chatId))) return;
+        return bot.sendMessage(chatId, await staff.salaryReport(getCurrentMonthStr()));
+      }
+
+      if (data === 'menu_staff_announce') {
+        if (!(await isAdmin(chatId))) return;
+        userStates.set(chatId, { step: 'awaiting_staff_announce' });
+        return bot.sendMessage(chatId,
+          '📣 Пришлите текст объявления одним сообщением. Оно уйдёт всем сотрудникам: в Telegram, а если бот не привязан, по СМС.',
+          { reply_markup: { inline_keyboard: [[{ text: '❌ Отмена', callback_data: 'cancel_state' }]] } });
+      }
+
+      // 6. Воспитатели и их группы (только администратор)
+      if (data === 'menu_teachers') {
+        if (!(await isAdmin(chatId))) return;
+        const teachers = (await getRows('Users')).filter(u => u.Role === 'teacher');
+        if (!teachers.length) return bot.sendMessage(chatId, 'Воспитателей пока нет. Они появятся после запроса доступа через /start.');
+        const buttons = [];
+        for (const t of teachers) {
+          const allowed = await allowedGroupsFor(t.ChatID);
+          buttons.push([{ text: `${t.Name}: ${allowed && allowed.length ? allowed.join(', ') : 'группа не назначена'}`, callback_data: `tc_${t.ChatID}` }]);
+        }
+        return bot.sendMessage(chatId, '👩‍🏫 Выберите воспитателя, чтобы назначить группу:', { reply_markup: { inline_keyboard: buttons } });
+      }
+
+      if (data.startsWith('tc_')) {
+        if (!(await isAdmin(chatId))) return;
+        return sendTeacherAssign(chatId, data.slice(3));
+      }
+
+      if (data.startsWith('tg_')) {
+        if (!(await isAdmin(chatId))) return;
+        const [, target, idx] = data.split('_');
+        const group = (await getGroupList())[Number(idx)];
+        if (!group) return bot.sendMessage(chatId, 'Группа не найдена. Откройте список заново.');
+        await staff.assignGroup(target, group);
+        await bot.sendMessage(target, `👩‍🏫 Вам назначена группа: ${group}. Нажмите /start, чтобы открыть меню.`).catch(() => {});
+        return bot.sendMessage(chatId, `✅ Группа «${group}» назначена.`);
+      }
+
+      if (data.startsWith('sl_')) {
+        if (!(await isAdmin(chatId))) return;
+        const [, target, staffId] = data.split('_');
+        const s = await staff.linkChat(staffId, target);
+        if (s && s.Group) await staff.assignGroup(target, s.Group);
+        await bot.sendMessage(target, `✅ Ваш аккаунт привязан к карточке сотрудника${s && s.Group ? `. Ваша группа: ${s.Group}` : ''}. Нажмите /start.`).catch(() => {});
+        return bot.sendMessage(chatId, s ? `✅ Привязано: ${s.FullName}${s.Group ? `, группа «${s.Group}»` : ''}.` : 'Не удалось привязать.');
+      }
+
       if (data === 'cancel_state') {
         userStates.delete(chatId);
         return bot.sendMessage(chatId, 'Действие отменено.');
@@ -513,6 +647,7 @@ function initBot() {
 
     try {
       if (state.step === 'awaiting_reminder_content') return await handleReminderMessage(msg);
+      if (state.step === 'awaiting_staff_announce') return await handleStaffAnnouncement(msg);
     } catch (err) {
       console.error('Bot message error:', err);
       bot.sendMessage(chatId, `⚠️ Ошибка: ${err.message}`).catch(() => {});
@@ -543,6 +678,64 @@ async function handleReminderMessage(msg) {
   );
 }
 
+async function handleStaffAnnouncement(msg) {
+  const chatId = String(msg.chat.id);
+  if (!(await isAdmin(chatId))) {
+    userStates.delete(chatId);
+    return;
+  }
+  const text = (msg.text || msg.caption || '').trim();
+  if (!text) return bot.sendMessage(chatId, 'Пришлите текст объявления.');
+  userStates.delete(chatId);
+  await bot.sendMessage(chatId, '⏳ Отправляю объявление сотрудникам…');
+  const r = await staff.announce({ text });
+  return bot.sendMessage(chatId,
+    `✅ Объявление отправлено.\nПолучили: ${r.sent} из ${r.total}` +
+    (r.noContact ? `\nНет Telegram и телефона: ${r.noContact}` : '') +
+    (r.failed ? `\nНе доставлено: ${r.failed}` : ''));
+}
+
+// Выбор группы и карточки сотрудника для воспитателя
+async function sendTeacherAssign(adminChatId, targetChatId) {
+  const users = await getRows('Users');
+  const u = users.find(x => x.ChatID === String(targetChatId));
+  if (!u) return bot.sendMessage(adminChatId, 'Воспитатель не найден.');
+  const allowed = await allowedGroupsFor(targetChatId);
+  const groups = await getGroupList();
+  const buttons = groups.map((g, i) => [{ text: `📋 ${g}`, callback_data: `tg_${u.ChatID}_${i}` }]);
+  const free = await staff.unlinkedStaff();
+  for (const s of free) {
+    buttons.push([{ text: `🔗 Это ${s.FullName}${s.Position ? ` (${s.Position})` : ''}`, callback_data: `sl_${u.ChatID}_${s.ID}` }]);
+  }
+  return bot.sendMessage(adminChatId,
+    `👩‍🏫 ${u.Name}\nТекущая группа: ${allowed && allowed.length ? allowed.join(', ') : 'не назначена'}\n\n` +
+    `Выберите группу. Воспитатель сможет проводить перекличку только в ней. ` +
+    `Кнопки «🔗» привязывают его к карточке сотрудника, чтобы он получал уведомления об опозданиях и зарплате.`,
+    { reply_markup: { inline_keyboard: buttons.length ? buttons : [[{ text: 'Групп пока нет', callback_data: 'cancel_state' }]] } });
+}
+
+async function sendStaffList(chatId, messageId = null) {
+  const date = getTodayStr();
+  const list = await staff.listStaffToday(date);
+  if (!list.length) {
+    return bot.sendMessage(chatId, 'Список сотрудников пуст. Добавьте их на сайте, во вкладке «Сотрудники».');
+  }
+  const icon = { none: '⬜', present: '✅', late: '⏰', absent: '❌' };
+  const buttons = list.map(s => [{ text: `${icon[s.status]} ${s.FullName}${s.Position ? ` (${s.Position})` : ''}`, callback_data: `st_tg_${s.ID}` }]);
+  buttons.push([{ text: '📨 Уведомить опоздавших и не пришедших', callback_data: 'st_notify' }]);
+  buttons.push([{ text: '💰 Зарплаты за месяц', callback_data: 'st_salary' }]);
+  const count = (st) => list.filter(s => s.status === st).length;
+  const text =
+    `👥 Перекличка сотрудников (${date})\n` +
+    `Нажатие меняет статус: ⬜ → ✅ пришёл → ⏰ опоздал → ❌ не пришёл.\n` +
+    `За ❌ день не оплачивается. Сотрудник получит сообщение через минуту после отметки.\n\n` +
+    `✅ ${count('present')}   ⏰ ${count('late')}   ❌ ${count('absent')}   ⬜ ${count('none')}`;
+  if (messageId) {
+    return bot.editMessageText(text, { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: buttons } }).catch(() => {});
+  }
+  return bot.sendMessage(chatId, text, { reply_markup: { inline_keyboard: buttons } });
+}
+
 async function sendAttendanceList(chatId, group, messageId = null) {
   const today = getTodayStr();
   const children = (await getRows('Children')).filter(c => c.Group === group);
@@ -558,12 +751,12 @@ async function sendAttendanceList(chatId, group, messageId = null) {
     const icon = status === 'present' ? '✅' : status === 'absent' ? '❌' : '⬜';
     return [{ text: `${icon} ${c.FullName}`, callback_data: `toggle_att_${c.ID}_${group}` }];
   });
-  buttons.push([{ text: '📨 Отправить отсутствующим', callback_data: `att_send_${group}` }]);
+  buttons.push([{ text: '📨 Отправить родителям', callback_data: `att_send_${group}` }]);
 
   const text =
     `📋 Перекличка — ${group} (${today})\n` +
     `Нажимайте на ребёнка, чтобы сменить статус (✅ Был / ❌ Нет).\n` +
-    `СМС получат ТОЛЬКО родители отсутствующих (❌) через минуту после отметки.\n\n` +
+    `Родители детей, которых нет (❌), получат СМС через минуту после отметки.\n\n` +
     `✅ ${present}   ❌ ${absent}   ⬜ ${children.length - present - absent}`;
   if (messageId) {
     return bot.editMessageText(text, {
@@ -654,5 +847,6 @@ module.exports = {
   getFileLink,
   scheduleNotify,
   notifyAdmins,
-  safeSendToParent
+  safeSendToParent,
+  sendToStaff
 };

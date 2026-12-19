@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Посещаемость и оплата — Amina Kindergarten</title>
+  <title>Посещаемость и оплата</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet" />
@@ -23,8 +23,7 @@
       --bad-bg: #FDE7EA;
       --warn-bg: #FFF2CC;
       --warn-ink: #6B4E00;
-      --radius: 16px;
-      --shadow: 0 2px 10px rgba(22, 32, 74, 0.04);
+      --radius: 14px;
       --font-body: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
       --font-display: 'Unbounded', 'Onest', system-ui, sans-serif;
     }
@@ -41,24 +40,24 @@
     button, input, select, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; }
     :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
-    .wrap { max-width: 1020px; margin: 0 auto; padding: 0 16px; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
     .hidden { display: none !important; }
 
     /* ── Шапка ── */
-    .top { background: var(--ink); color: #fff; position: sticky; top: 0; z-index: 20; box-shadow: 0 4px 16px rgba(22,32,74,0.12); }
-    .top__row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; padding: 14px 0 10px; }
+    .top { background: var(--ink); color: #fff; position: sticky; top: 0; z-index: 20; }
+    .top__row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; padding: 16px 0 12px; }
     .top__title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
     .top__dates { display: flex; gap: 10px; }
     .top__dates label { display: grid; gap: 2px; font-size: 12px; color: #B9C2E6; }
     .top__dates input {
       background: #24306A; border: 1px solid #3A4784; color: #fff; border-radius: 10px;
-      padding: 6px 10px; font-size: 14px; color-scheme: dark; min-height: 38px;
+      padding: 7px 10px; font-size: 14px; color-scheme: dark; min-height: 38px;
     }
     .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 0; }
     .tabs::-webkit-scrollbar { display: none; }
     .tab {
       flex: none; background: transparent; border: 0; color: #B9C2E6; padding: 11px 14px;
-      font-weight: 600; font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; transition: color .15s;
+      font-weight: 600; font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap;
     }
     .tab:hover { color: #fff; }
     .tab[aria-selected="true"] { color: #fff; border-bottom-color: var(--sun); }
@@ -69,14 +68,14 @@
 
     /* ── Сводка ── */
     .ledger { margin: 18px 0; display: grid; gap: 12px; grid-template-columns: 1fr; }
-    .ledger__nums { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; box-shadow: var(--shadow); }
+    .ledger__nums { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); border-radius: var(--radius); border: 1px solid var(--line); overflow: hidden; }
     .ledger__item { padding: 12px 16px; background: var(--surface); }
     @media (min-width: 520px) { .ledger__nums { grid-template-columns: repeat(4, 1fr); } }
     .ledger__label { font-size: 13px; color: var(--ink-soft); }
     .ledger__value { font-family: var(--font-display); font-weight: 700; font-size: 24px; margin-top: 2px; }
     .ledger__value--ok { color: var(--ok); }
     .ledger__value--bad { color: var(--bad); }
-    .money { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; box-shadow: var(--shadow); }
+    .money { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
     .money__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 14px; }
     .money__top b { font-family: var(--font-display); font-size: 16px; }
     .money__split { margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
@@ -87,7 +86,7 @@
     .banner { background: var(--bad-bg); color: var(--bad); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 14px; font-weight: 500; }
 
     /* ── Общие блоки ── */
-    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
     .panel__pad { padding: 18px; }
     h2 { margin: 0 0 4px; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
     .muted { color: var(--ink-soft); font-size: 14px; }
@@ -96,9 +95,8 @@
 
     .btn {
       border: 1px solid var(--line); background: var(--surface); border-radius: 12px;
-      padding: 10px 16px; font-weight: 600; min-height: 44px; transition: background .15s, transform .05s;
+      padding: 10px 16px; font-weight: 600; min-height: 44px;
     }
-    .btn:active { transform: scale(0.98); }
     .btn:hover { background: var(--paper); }
     .btn--primary { background: var(--sun); border-color: var(--sun); color: var(--ink); }
     .btn--primary:hover { background: var(--sun-deep); border-color: var(--sun-deep); }
@@ -107,7 +105,7 @@
     .btn--ok { background: var(--ok); border-color: var(--ok); color: #fff; }
     .btn--bad { background: var(--surface); border-color: var(--bad); color: var(--bad); }
     .btn[disabled] { opacity: .5; cursor: not-allowed; }
-    .btn--small { min-height: 36px; padding: 6px 12px; font-size: 13px; border-radius: 10px; }
+    .btn--small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
 
     .chips { display: flex; gap: 8px; overflow-x: auto; padding: 14px 16px; scrollbar-width: none; border-bottom: 1px solid var(--line); }
     .chips::-webkit-scrollbar { display: none; }
@@ -118,17 +116,9 @@
     .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
     .chip small { opacity: .7; margin-left: 4px; font-weight: 500; }
 
-    /* ── Поиск и фильтры ── */
-    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: center; background: #FAFBFD; border-radius: var(--radius) var(--radius) 0 0; }
-    .toolbar input[type="search"], .toolbar select {
-      border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface); min-height: 40px; font-size: 14px;
-    }
-    .toolbar input[type="search"] { flex: 1 1 200px; min-width: 180px; }
-    .toolbar .spacer { flex: 1; }
-
-    /* ── Перекличка ── */
+    /* ── Реестр группы: по одной метке на ребёнка ── */
     .register { padding: 16px; border-bottom: 1px solid var(--line); }
-    .register__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 10px; }
+    .register__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-bottom: 10px; }
     .register__head h2 { margin: 0; }
     .register__count { font-size: 14px; color: var(--ink-soft); }
     .register__count b { color: var(--ink); }
@@ -137,12 +127,11 @@
     .tick--present { background: var(--ok); }
     .tick--absent { background: var(--bad); }
 
-    .kid { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); transition: background .12s; }
-    .kid:hover { background: #FAFBFD; }
+    .kid { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
     .kid:last-child { border-bottom: 0; }
     .avatar {
       width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
-      font-weight: 700; background: var(--sky); color: var(--ink); flex: none;
+      font-weight: 700; background: var(--sky); color: var(--ink);
     }
     .avatar--1 { background: #FFE9A8; }
     .avatar--2 { background: #CDEFE0; }
@@ -151,7 +140,7 @@
     .kid__name { font-weight: 600; }
     .kid__sub { font-size: 13px; color: var(--ink-soft); }
     .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-    .seg button { border: 0; background: var(--surface); padding: 0 16px; min-height: 42px; font-weight: 600; }
+    .seg button { border: 0; background: var(--surface); padding: 0 16px; min-height: 44px; font-weight: 600; }
     .seg button + button { border-left: 1px solid var(--line); }
     .seg button[aria-pressed="true"].seg__yes { background: var(--ok); color: #fff; }
     .seg button[aria-pressed="true"].seg__no { background: var(--bad); color: #fff; }
@@ -164,33 +153,29 @@
     .sendbar__text { font-size: 14px; color: var(--ink-soft); flex: 1 1 200px; }
     .sendbar__text b { color: var(--ink); }
 
-    /* ── Улучшенная таблица: Дети и оплата ── */
+    /* ── Группы: дети и оплата ── */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: center; }
+    .toolbar select { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--surface); min-height: 40px; }
+    .toolbar .spacer { flex: 1; }
     .group { border-bottom: 1px solid var(--line); }
     .group:last-child { border-bottom: 0; }
-    .group__head { padding: 14px 16px 10px; background: var(--paper); display: grid; gap: 8px; }
+    .group__head { padding: 16px 16px 10px; background: var(--paper); display: grid; gap: 8px; }
     .group__title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
     .group__title h2 { margin: 0; }
-    .group__stats { font-size: 13px; color: var(--ink-soft); }
+    .group__stats { font-size: 14px; color: var(--ink-soft); }
     .group__stats b { color: var(--ink); }
-    .row {
-      display: grid; grid-template-columns: minmax(0, 1.8fr) auto minmax(145px, auto) auto;
-      gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); transition: background .12s;
-    }
-    .row:hover { background: #F8FAFE; }
+    .row { display: grid; grid-template-columns: minmax(0, 1.6fr) auto minmax(130px, auto) auto; gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
     .row:last-child { border-bottom: 0; }
     .row__who { display: flex; gap: 12px; align-items: center; min-width: 0; }
     .row__who > div { min-width: 0; }
     .row__money { text-align: right; }
-    .row__money b { display: block; font-size: 15px; }
-    .row__money small { display: block; color: var(--ink-soft); font-size: 12px; }
-    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--paper); color: var(--ink-soft); white-space: nowrap; }
+    .row__money b { display: block; }
+    .row__money small { display: block; color: var(--ink-soft); font-size: 13px; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--paper); color: var(--ink-soft); white-space: nowrap; }
     .pill--ok { background: var(--ok-bg); color: var(--ok); }
     .pill--bad { background: var(--bad-bg); color: var(--bad); }
     .pill--warn { background: var(--warn-bg); color: var(--warn-ink); }
-    .phone-link { color: var(--ink-soft); text-decoration: none; border-bottom: 1px dashed var(--line); }
-    .phone-link:hover { color: var(--ink); border-bottom-color: var(--ink); }
-
-    @media (max-width: 680px) {
+    @media (max-width: 640px) {
       .top { position: static; }
       .row { grid-template-columns: 1fr auto; }
       .row__who { grid-column: 1 / -1; }
@@ -201,6 +186,18 @@
       .top__dates { width: 100%; }
       .top__dates label { flex: 1; }
       .top__dates input { width: 100%; }
+    }
+
+    /* ── Сотрудники ── */
+    .srow { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(170px, auto) auto; gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+    .srow:last-child { border-bottom: 0; }
+    .seg button[aria-pressed="true"].seg__late { background: var(--sun); color: var(--ink); }
+    .pick { border: 1px solid #C9D0E8; border-radius: 12px; padding: 10px 12px; min-height: 44px; background: var(--surface); width: 100%; }
+    @media (max-width: 640px) {
+      .srow { grid-template-columns: 1fr auto; }
+      .srow .row__who { grid-column: 1 / -1; }
+      .srow .seg { grid-column: 1 / -1; }
+      .srow .seg button { flex: 1; }
     }
 
     /* ── Чеки ── */
@@ -217,7 +214,7 @@
     @media (min-width: 640px) { .form { grid-template-columns: 1fr 1fr; } .form .full { grid-column: 1 / -1; } }
     .field { display: grid; gap: 4px; }
     .field span { font-size: 14px; font-weight: 600; }
-    .field input, .field textarea, .field select {
+    .field input, .field textarea {
       border: 1px solid #C9D0E8; border-radius: 12px; padding: 10px 12px; background: var(--surface); min-height: 44px; width: 100%;
     }
     .field textarea { resize: vertical; }
@@ -226,7 +223,7 @@
     .result--ok { background: var(--ok-bg); color: var(--ok); }
     .result--bad { background: var(--bad-bg); color: var(--bad); }
 
-    dialog { border: 0; border-radius: 18px; padding: 0; width: min(92vw, 380px); color: var(--ink); box-shadow: 0 20px 50px rgba(22,32,74,0.25); }
+    dialog { border: 0; border-radius: 18px; padding: 0; width: min(92vw, 380px); color: var(--ink); }
     dialog::backdrop { background: rgba(22, 32, 74, .55); }
     .dialog__body { padding: 20px; display: grid; gap: 14px; }
     .dialog__actions { display: flex; gap: 8px; justify-content: flex-end; }
@@ -255,8 +252,8 @@
         <button class="tab" role="tab" data-act="tab" data-tab="attendance" aria-selected="true">Перекличка</button>
         <button class="tab" role="tab" data-act="tab" data-tab="groups" aria-selected="false">Дети и оплата</button>
         <button class="tab" role="tab" data-act="tab" data-tab="receipts" aria-selected="false">Чеки<span class="badge hidden" id="receiptBadge">0</span></button>
+        <button class="tab" role="tab" data-act="tab" data-tab="staff" aria-selected="false">Сотрудники</button>
         <button class="tab" role="tab" data-act="tab" data-tab="broadcast" aria-selected="false">Напомнить об оплате</button>
-        <button class="tab" role="tab" data-act="tab" data-tab="announcements" aria-selected="false">Объявления</button>
         <button class="tab" role="tab" data-act="tab" data-tab="add" aria-selected="false">Добавить ребёнка</button>
       </nav>
     </div>
@@ -285,21 +282,14 @@
     <!-- Дети и оплата -->
     <section id="view-groups" class="panel hidden" aria-label="Дети и оплата">
       <div class="toolbar">
-        <input type="search" id="searchInput" placeholder="Поиск по имени, родителю или телефону..." aria-label="Поиск" />
         <select id="groupFilter" aria-label="Группа"><option value="ALL">Все группы</option></select>
         <select id="paymentFilter" aria-label="Оплата">
           <option value="ALL">Все по оплате</option>
           <option value="paid">Только оплатившие</option>
-          <option value="unpaid">Только должники</option>
-          <option value="nophone">Без номера телефона</option>
+          <option value="unpaid">Только не оплатившие</option>
         </select>
-        <select id="sortFilter" aria-label="Сортировка">
-          <option value="name">По алфавиту</option>
-          <option value="unpaid">Сначала должники</option>
-          <option value="debtDesc">По сумме (больше → меньше)</option>
-        </select>
-        <button class="btn btn--small" data-act="exportCsv" title="Скачать таблицу в Excel / CSV">Скачать CSV</button>
-        <button class="btn btn--small" data-act="reload">Обновить</button>
+        <span class="spacer"></span>
+        <button class="btn btn--small" data-act="reload">Обновить из таблицы</button>
       </div>
       <div id="groupsList"></div>
     </section>
@@ -313,6 +303,32 @@
       <div id="receiptsList"></div>
     </section>
 
+    <!-- Сотрудники -->
+    <section id="view-staff" class="hidden" aria-label="Сотрудники">
+      <div class="panel">
+        <div class="toolbar">
+          <b>Перекличка сотрудников</b>
+          <span class="spacer"></span>
+          <button class="btn btn--small btn--primary" data-act="stAdd">Добавить сотрудника</button>
+        </div>
+        <div class="register" id="staffSummary"></div>
+        <div id="staffList"></div>
+        <div class="sendbar">
+          <div class="sendbar__text" id="staffRule"></div>
+          <button class="btn btn--primary" data-act="stNotify">Уведомить опоздавших и не пришедших</button>
+        </div>
+      </div>
+      <div class="panel panel__pad" style="margin-top:14px">
+        <h2>Объявление сотрудникам</h2>
+        <p class="muted" style="margin:0 0 12px">Придёт в Telegram тем, кто привязан к боту, остальным по SMS на номер из карточки.</p>
+        <div class="form">
+          <label class="field"><span>Кому</span><select id="annGroup" class="pick"><option value="">Все сотрудники</option></select></label>
+          <label class="field full"><span>Текст</span><textarea id="annText" rows="3" placeholder="Например: завтра в 8:30 собрание, опоздания недопустимы"></textarea></label>
+          <div class="full"><button class="btn btn--ink" data-act="stAnnounce">Отправить объявление</button></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Напоминание об оплате -->
     <section id="view-broadcast" class="panel panel__pad hidden" aria-label="Напомнить об оплате">
       <h2>Напомнить об оплате</h2>
@@ -324,37 +340,6 @@
         </label>
         <div class="full"><button class="btn btn--primary" id="broadcastBtn" data-act="broadcast">Отправить не оплатившим</button></div>
         <div id="broadcastResult" class="result hidden full"></div>
-      </div>
-    </section>
-
-    <!-- Объявления -->
-    <section id="view-announcements" class="panel panel__pad hidden" aria-label="Объявления">
-      <h2>📢 Объявления для родителей</h2>
-      <p class="muted" style="margin:0 0 4px">Отправьте общее объявление всем родителям или выбранной группе через SMSGate и/или Telegram.</p>
-      <div class="note" id="annPreview">Считаю получателей...</div>
-      <div class="form">
-        <label class="field"><span>Кому отправить</span>
-          <select id="annGroup">
-            <option value="ALL">Все группы</option>
-          </select>
-        </label>
-        <label class="field"><span>Канал отправки</span>
-          <select id="annChannel">
-            <option value="sms">Только SMS (через SMSGate)</option>
-            <option value="telegram">Только Telegram</option>
-            <option value="both">SMS + Telegram</option>
-          </select>
-        </label>
-        <label class="field full"><span>Заголовок (необязательно)</span>
-          <input id="annTitle" type="text" placeholder="Например: Утренник в пятницу" />
-        </label>
-        <label class="field full"><span>Текст объявления *</span>
-          <textarea id="annText" rows="4" placeholder="Уважаемые родители! Напоминаем, что..."></textarea>
-        </label>
-        <div class="full">
-          <button class="btn btn--primary" id="annBtn" data-act="sendAnnouncement">Отправить объявление</button>
-        </div>
-        <div id="annResult" class="result hidden full"></div>
       </div>
     </section>
 
@@ -372,6 +357,28 @@
       </form>
     </section>
   </main>
+
+  <dialog id="staffDialog">
+    <form method="dialog" class="dialog__body" id="staffForm">
+      <h2 id="staffTitle">Сотрудник</h2>
+      <label class="field"><span>ФИО *</span><input id="sName" required autocomplete="off" /></label>
+      <label class="field"><span>Должность</span><input id="sPos" placeholder="Воспитатель, няня, повар" autocomplete="off" /></label>
+      <label class="field"><span>Группа (для воспитателя)</span><input id="sGroup" list="groupList" placeholder="Можно несколько через «;»" autocomplete="off" /></label>
+      <label class="field"><span>Телефон (для SMS)</span><input id="sPhone" inputmode="tel" placeholder="+998 90 123 45 67" autocomplete="off" /></label>
+      <label class="field"><span>Оклад в месяц</span><input id="sSalary" inputmode="numeric" placeholder="3 000 000" autocomplete="off" /></label>
+      <label class="field"><span>Язык сообщений</span>
+        <select id="sLang" class="pick">
+          <option value="">По умолчанию</option><option value="ru">Русский</option><option value="uz">O'zbekcha</option><option value="both">Оба языка</option>
+        </select>
+      </label>
+      <label class="field"><span>Telegram воспитателя</span><select id="sChat" class="pick"></select></label>
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--bad hidden" id="staffDelBtn" data-act="stDel">Удалить</button>
+        <button type="button" class="btn" data-act="stCancel">Отмена</button>
+        <button type="submit" class="btn btn--primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="payDialog">
     <form method="dialog" class="dialog__body" id="payForm">
@@ -394,7 +401,8 @@
     const money = (n) => new Intl.NumberFormat('ru-RU').format(n);
     const plural = (n, a, b, c) => { const m = n % 100, d = n % 10; return (m > 10 && m < 20) ? c : d === 1 ? a : (d > 1 && d < 5) ? b : c; };
 
-    const state = { tab: 'attendance', group: null, children: [], receipts: [], payChild: null, sending: false };
+    const state = { tab: 'attendance', group: null, children: [], receipts: [], payChild: null, sending: false,
+      staff: [], teachers: [], staffGroups: [], staffInfo: { workingDays: 26, latePercent: 0 }, editStaff: null };
     const dateInput = $('#dateInput');
     const monthInput = $('#monthInput');
     dateInput.value = todayTash();
@@ -426,6 +434,7 @@
     const getGroups = () => [...new Set(state.children.map((c) => c.Group).filter(Boolean))];
     const initial = (name) => (String(name || '?').trim()[0] || '?').toUpperCase();
     const avatarClass = (name) => 'avatar--' + ([...String(name)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 5);
+    // Суммы приходят с сервера: сад, транспорт и итого за выбранный месяц
     const gardenOf = (c) => Number(c.gardenAmount) || 0;
     const transportOf = (c) => Number(c.transportAmount) || 0;
     const feeOf = (c) => gardenOf(c) + transportOf(c);
@@ -437,12 +446,14 @@
       $('#broadcastMonthLabel').textContent = monthInput.value;
       $('#moneyMonth').textContent = monthInput.value;
       try {
-        const [dash, rec] = await Promise.all([
+        const [dash, rec, stf] = await Promise.all([
           api(`/api/pay/dashboard?date=${encodeURIComponent(dateInput.value)}&month=${encodeURIComponent(monthInput.value)}`),
-          api('/api/receipts').catch(() => ({ receipts: [] }))
+          api('/api/receipts').catch(() => ({ receipts: [] })),
+          api(staffUrl()).catch(() => ({ staff: [] }))
         ]);
         state.children = dash.children || [];
         state.receipts = rec.receipts || [];
+        applyStaff(stf);
         $('#banner').classList.add('hidden');
       } catch (err) {
         $('#banner').textContent = 'Не удалось загрузить данные из Google Таблицы: ' + err.message + '. Проверьте GOOGLE_SHEET_ID и GOOGLE_CREDENTIALS_JSON, затем нажмите «Обновить».';
@@ -456,8 +467,8 @@
       renderAttendance();
       renderGroups();
       renderReceipts();
+      renderStaff();
       renderBroadcast();
-      renderAnnouncements();
       $('#groupList').innerHTML = getGroups().map((g) => `<option value="${esc(g)}">`).join('');
     }
 
@@ -502,6 +513,7 @@
       const present = kids.filter((c) => c.attendanceStatus === 'present').length;
       const absent = kids.filter((c) => c.attendanceStatus === 'absent').length;
       const none = kids.length - present - absent;
+      // SMS уходит только родителям отсутствующих детей, по номеру телефона
       const reach = kids.filter((c) => c.ParentPhone && c.attendanceStatus === 'absent').length;
 
       const chips = groups.map((g) => {
@@ -516,7 +528,7 @@
           <span class="avatar ${avatarClass(c.FullName)}" aria-hidden="true">${esc(initial(c.FullName))}</span>
           <div>
             <div class="kid__name">${esc(c.FullName)}</div>
-            <div class="kid__sub">${c.ParentPhone ? (c.attendanceStatus === 'absent' ? 'Получит SMS об отсутствии' : 'SMS только при отсутствии') : 'Нет номера родителя: SMS не уйдёт'}</div>
+            <div class="kid__sub">${c.ParentPhone ? 'Номер родителя есть' : 'Нет номера родителя: SMS не уйдёт'}</div>
           </div>
           <div class="seg" role="group" aria-label="Статус: ${esc(c.FullName)}">
             <button class="seg__yes" data-act="att" data-id="${esc(c.ID)}" data-status="present" aria-pressed="${c.attendanceStatus === 'present'}">Был</button>
@@ -524,8 +536,7 @@
           </div>
         </div>`).join('');
 
-      const marked = present + absent;
-      box.innerHTML = `
+            box.innerHTML = `
         <div class="chips" role="group" aria-label="Группа">${chips}</div>
         <div class="register">
           <div class="register__head">
@@ -537,9 +548,9 @@
         ${rows}
         <div class="sendbar">
           <div class="sendbar__text">${absent === 0
-            ? (marked === 0 ? 'Отметьте детей. SMS уйдут только тем, кого нет сегодня.' : 'Все отмеченные дети пришли — отправлять SMS не нужно.')
-            : `SMS получат <b>${reach}</b> ${plural(reach, 'родитель', 'родителя', 'родителей')} отсутствующих детей. Пришедшие и без отметки пропускаются.`}</div>
-          <button class="btn btn--primary" data-act="send" ${absent === 0 || state.sending ? 'disabled' : ''}>${state.sending ? 'Отправляю...' : 'Отправить отсутствующим'}</button>
+            ? 'SMS уходит только родителям тех, кого нет. Отметьте отсутствующих кнопкой «Нет».'
+            : `SMS «ребёнок не пришёл» получат <b>${reach}</b> ${plural(reach, 'родитель', 'родителя', 'родителей')}. Родителям пришедших детей SMS не отправляется.`}</div>
+          <button class="btn btn--primary" data-act="send" ${absent === 0 || state.sending ? 'disabled' : ''}>${state.sending ? 'Отправляю...' : 'Отправить родителям'}</button>
         </div>`;
     }
 
@@ -576,7 +587,7 @@
       }
     }
 
-    /* ── Дети и оплата (с поиском, сортировкой и экспортом CSV) ── */
+    /* ── Дети и оплата ── */
     function renderGroups() {
       const select = $('#groupFilter');
       const groups = getGroups();
@@ -586,8 +597,6 @@
 
       const gf = select.value;
       const pf = $('#paymentFilter').value;
-      const sf = $('#sortFilter').value;
-      const q = ($('#searchInput').value || '').trim().toLowerCase();
       const box = $('#groupsList');
       if (!groups.length) {
         box.innerHTML = '<div class="empty"><b>Список пуст</b>Добавьте детей во вкладке «Добавить ребёнка».</div>';
@@ -595,33 +604,11 @@
       }
       const pendingByChild = new Set(state.receipts.filter((r) => r.status === 'pending' && r.month === monthInput.value).map((r) => r.childId));
 
-      const filterKid = (c) => {
-        if (pf === 'paid' && !isPaidKid(c)) return false;
-        if (pf === 'unpaid' && isPaidKid(c)) return false;
-        if (pf === 'nophone' && c.ParentPhone) return false;
-        if (q) {
-          const hay = `${c.FullName || ''} ${c.ParentName || ''} ${c.ParentPhone || ''} ${c.Group || ''}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      };
-
-      const sortKids = (list) => {
-        const arr = [...list];
-        if (sf === 'unpaid') {
-          arr.sort((a, b) => Number(isPaidKid(a)) - Number(isPaidKid(b)) || String(a.FullName).localeCompare(String(b.FullName), 'ru'));
-        } else if (sf === 'debtDesc') {
-          arr.sort((a, b) => feeOf(b) - feeOf(a) || String(a.FullName).localeCompare(String(b.FullName), 'ru'));
-        } else {
-          arr.sort((a, b) => String(a.FullName).localeCompare(String(b.FullName), 'ru'));
-        }
-        return arr;
-      };
-
       const html = groups.filter((g) => gf === 'ALL' || g === gf).map((g) => {
         const all = state.children.filter((c) => c.Group === g);
-        const kids = sortKids(all.filter(filterKid));
-        if (q && kids.length === 0) return '';
+        let kids = all;
+        if (pf === 'paid') kids = kids.filter((c) => isPaidKid(c));
+        if (pf === 'unpaid') kids = kids.filter((c) => !isPaidKid(c));
         const present = all.filter((c) => c.attendanceStatus === 'present').length;
         const absent = all.filter((c) => c.attendanceStatus === 'absent').length;
         const expected = all.reduce((s, c) => s + feeOf(c), 0);
@@ -636,16 +623,13 @@
           const garden = gardenOf(c);
           const transport = transportOf(c);
           const split = `сад ${garden ? money(garden) : '—'} + транспорт ${transport ? money(transport) : '0'}`;
-          const phoneHtml = c.ParentPhone
-            ? ` · <a class="phone-link" href="tel:${esc(c.ParentPhone)}">${esc(c.ParentPhone)}</a>`
-            : ' · <span style="color:var(--bad)">нет номера</span>';
           return `
           <div class="row">
             <div class="row__who">
               <span class="avatar ${avatarClass(c.FullName)}" aria-hidden="true">${esc(initial(c.FullName))}</span>
               <div>
                 <div class="kid__name">${esc(c.FullName)}${receipt}</div>
-                <div class="kid__sub">${c.ParentName ? esc(c.ParentName) : 'Родитель не указан'}${phoneHtml}</div>
+                <div class="kid__sub">${c.ParentName ? esc(c.ParentName) : 'Родитель не указан'}${c.ParentPhone ? ' · ' + esc(c.ParentPhone) : ' · нет номера'}</div>
               </div>
             </div>
             <div>${att}</div>
@@ -666,44 +650,14 @@
           <div class="group__head">
             <div class="group__title">
               <h2>${esc(g)}</h2>
-              <div class="group__stats"><b>${all.length}</b> ${plural(all.length, 'ребёнок', 'ребёнка', 'детей')} · пришли <b>${present}</b> · нет <b>${absent}</b> · собрано <b>${money(paid)}</b> из ${money(expected)} (${pct}%)</div>
+              <div class="group__stats"><b>${all.length}</b> ${plural(all.length, 'ребёнок', 'ребёнка', 'детей')} · пришли <b>${present}</b> · нет <b>${absent}</b> · собрано <b>${money(paid)}</b> из ${money(expected)}</div>
             </div>
             <div class="bar" aria-hidden="true"><div class="bar__fill" style="width:${pct}%"></div></div>
           </div>
           ${rows || '<div class="empty">В этой группе нет детей по выбранному фильтру.</div>'}
         </div>`;
       }).join('');
-      box.innerHTML = html || '<div class="empty"><b>Ничего не найдено</b>Попробуйте изменить поисковый запрос или фильтр.</div>';
-    }
-
-    function exportToCsv() {
-      if (!state.children.length) {
-        return toast('Нет данных для экспорта.', true);
-      }
-      const header = ['Группа', 'ФИО ребёнка', 'Родитель', 'Телефон', 'Посещаемость', 'Оплата', 'За сад', 'За транспорт', 'Итого'];
-      const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const rows = state.children.map((c) => [
-        c.Group || '',
-        c.FullName || '',
-        c.ParentName || '',
-        c.ParentPhone || '',
-        c.attendanceStatus === 'present' ? 'Был' : c.attendanceStatus === 'absent' ? 'Нет' : 'Без отметки',
-        isPaidKid(c) ? 'Оплачено' : 'Не оплачено',
-        gardenOf(c),
-        transportOf(c),
-        feeOf(c)
-      ]);
-      const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(escCsv).join(';')).join('\r\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `sadik_${monthInput.value}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      toast(`Таблица сохранена: sadik_${monthInput.value}.csv`);
+      box.innerHTML = html;
     }
 
     function updatePayTotal() {
@@ -717,6 +671,7 @@
       state.payChild = c;
       $('#payTitle').textContent = c.FullName;
       $('#payGarden').value = gardenOf(c) || '';
+      // Если за этот месяц транспорт ещё не указан, подставляем последнюю известную сумму
       $('#payTransport').value = transportOf(c) || Number(c.transportSuggest) || 0;
       updatePayTotal();
       $('#payDialog').showModal();
@@ -798,60 +753,6 @@
       }
     }
 
-    /* ── Объявления ── */
-    function renderAnnouncements() {
-      const select = $('#annGroup');
-      const groups = getGroups();
-      const current = select.value || 'ALL';
-      select.innerHTML = '<option value="ALL">Все группы</option>' + groups.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
-      select.value = groups.includes(current) ? current : 'ALL';
-      updateAnnPreview();
-    }
-
-    function updateAnnPreview() {
-      const gf = $('#annGroup').value;
-      const kids = gf === 'ALL' ? state.children : state.children.filter((c) => c.Group === gf);
-      const withPhone = kids.filter((c) => c.ParentPhone).length;
-      const withChat = kids.filter((c) => c.ParentChatId).length;
-      $('#annPreview').innerHTML = `Выбрано детей: <b>${kids.length}</b>. С номером (получат SMS): <b>${withPhone}</b>. Привязаны к Telegram: <b>${withChat}</b>.`;
-    }
-
-    async function sendAnnouncement() {
-      const title = $('#annTitle').value.trim();
-      const message = $('#annText').value.trim();
-      const channel = $('#annChannel').value;
-      const gf = $('#annGroup').value;
-      const btn = $('#annBtn');
-      const box = $('#annResult');
-
-      if (!message) {
-        box.className = 'result result--bad full';
-        box.textContent = 'Введите текст объявления.';
-        return;
-      }
-
-      const kids = gf === 'ALL' ? state.children : state.children.filter((c) => c.Group === gf);
-      const recipients = kids.map((c) => ({
-        name: c.FullName || 'Родитель',
-        phone: c.ParentPhone || '',
-        chatId: c.ParentChatId || ''
-      }));
-
-      btn.disabled = true;
-      btn.textContent = 'Отправляю...';
-      try {
-        const data = await jsonPost('/api/announcements/send', { title, message, channel, recipients });
-        box.className = data.sent > 0 ? 'result result--ok full' : 'result result--bad full';
-        box.innerHTML = `Готово! Отправлено: <b>${data.sent}</b> из ${data.total}. Не доставлено / пропущено: ${data.failed}.`;
-      } catch (err) {
-        box.className = 'result result--bad full';
-        box.textContent = 'Ошибка отправки: ' + err.message;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Отправить объявление';
-      }
-    }
-
     /* ── Добавление ребёнка ── */
     $('#addForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -874,10 +775,174 @@
       }
     });
 
+    /* ── Сотрудники ── */
+    const STAFF_LABEL = { present: 'Пришёл', late: 'Опоздал', absent: 'Нет' };
+    const staffUrl = () => `/api/staff?date=${encodeURIComponent(dateInput.value)}&month=${encodeURIComponent(monthInput.value)}`;
+
+    function applyStaff(r) {
+      state.staff = r.staff || [];
+      state.teachers = r.teachers || [];
+      state.staffGroups = r.groups || [];
+      if (r.settings) state.staffInfo = r.settings;
+    }
+
+    async function loadStaff() {
+      applyStaff(await api(staffUrl()));
+      renderStaff();
+    }
+
+    function renderStaff() {
+      const box = $('#staffList');
+      const info = state.staffInfo;
+      const list = state.staff;
+      $('#staffRule').textContent = `День «Нет» не оплачивается: оклад / ${info.workingDays} за день. ` +
+        (info.latePercent ? `Опоздание: −${info.latePercent}% дневной ставки.` : 'За опоздание только предупреждение.');
+      const groups = [...new Set([...state.staffGroups, ...list.flatMap((s) => String(s.Group || '').split(/[;,|]/).map((g) => g.trim()).filter(Boolean))])];
+      const sel = $('#annGroup');
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">Все сотрудники</option>' + groups.map((g) => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+      sel.value = groups.includes(cur) ? cur : '';
+
+      if (!list.length) {
+        $('#staffSummary').innerHTML = '';
+        box.innerHTML = '<div class="empty"><b>Сотрудников пока нет</b>Добавьте воспитателей и персонал кнопкой «Добавить сотрудника».</div>';
+        return;
+      }
+      const count = (st) => list.filter((s) => s.status === st).length;
+      const base = list.reduce((a, s) => a + Number(s.base || 0), 0);
+      const cut = list.reduce((a, s) => a + Number(s.deduction || 0), 0);
+      $('#staffSummary').innerHTML = `
+        <div class="register__head">
+          <h2>${esc(dateInput.value)}</h2>
+          <div class="register__count"><b>${count('present')}</b> пришли · <b>${count('late')}</b> опоздали · <b>${count('absent')}</b> нет · ${count('none')} без отметки</div>
+        </div>
+        <div class="muted">Зарплата за ${esc(monthInput.value)}: оклады <b>${money(base)}</b> · удержано <b>${money(cut)}</b> · к выплате <b>${money(base - cut)}</b></div>`;
+
+      box.innerHTML = list.map((s) => {
+        const contact = s.ChatID ? 'Telegram привязан' : (s.Phone ? 'уведомления по SMS' : 'нет контактов');
+        const btn = (st, cls) => `<button class="${cls}" data-act="st" data-id="${esc(s.ID)}" data-status="${st}" aria-pressed="${s.status === st}">${STAFF_LABEL[st]}</button>`;
+        return `
+        <div class="srow">
+          <div class="row__who">
+            <span class="avatar ${avatarClass(s.FullName)}" aria-hidden="true">${esc(initial(s.FullName))}</span>
+            <div>
+              <div class="kid__name">${esc(s.FullName)}</div>
+              <div class="kid__sub">${esc([s.Position, s.Group].filter(Boolean).join(' · ') || 'Должность не указана')} · ${contact}</div>
+            </div>
+          </div>
+          <div class="seg" role="group" aria-label="Статус: ${esc(s.FullName)}">${btn('present', 'seg__yes')}${btn('late', 'seg__late')}${btn('absent', 'seg__no')}</div>
+          <div class="row__money">
+            <b>${money(s.net)}</b>
+            <small>оклад ${money(s.base)} · удержано ${money(s.deduction)}</small>
+            <small>пропусков ${s.absent} · опозданий ${s.late}</small>
+          </div>
+          <div><button class="btn btn--small" data-act="stEdit" data-id="${esc(s.ID)}">Изменить</button></div>
+        </div>`;
+      }).join('');
+    }
+
+    async function setStaffStatus(id, status) {
+      const s = state.staff.find((x) => x.ID === id);
+      if (!s) return;
+      const next = s.status === status ? 'none' : status;
+      try {
+        await jsonPost('/api/staff/attendance', { staffId: id, date: dateInput.value, status: next });
+        if (next === 'late' || next === 'absent') {
+          toast(dateInput.value === todayTash()
+            ? `${s.FullName}: ${STAFF_LABEL[next].toLowerCase()}. Сотрудник получит сообщение через минуту.`
+            : `${s.FullName}: отметка сохранена. Сообщения уходят автоматически только за сегодня.`);
+        }
+        await loadStaff();
+      } catch (err) {
+        toast('Не удалось сохранить отметку: ' + err.message, true);
+      }
+    }
+
+    function openStaffDialog(id) {
+      const s = id ? state.staff.find((x) => x.ID === id) : null;
+      state.editStaff = s ? s.ID : null;
+      $('#staffTitle').textContent = s ? 'Изменить сотрудника' : 'Новый сотрудник';
+      $('#sName').value = s ? s.FullName : '';
+      $('#sPos').value = s ? s.Position : '';
+      $('#sGroup').value = s ? s.Group : '';
+      $('#sPhone').value = s ? s.Phone : '';
+      $('#sSalary').value = s ? (Number(s.MonthlySalary) || '') : '';
+      $('#sLang').value = s ? (s.Lang || '') : '';
+      const opts = state.teachers.map((t) => `<option value="${esc(t.ChatID)}">${esc(t.Name)}${t.Group ? ' (' + esc(t.Group) + ')' : ''}</option>`);
+      if (s && s.ChatID && !state.teachers.some((t) => t.ChatID === s.ChatID)) opts.push(`<option value="${esc(s.ChatID)}">Telegram ${esc(s.ChatID)}</option>`);
+      $('#sChat').innerHTML = '<option value="">Не привязан</option>' + opts.join('');
+      $('#sChat').value = s ? (s.ChatID || '') : '';
+      $('#staffDelBtn').classList.toggle('hidden', !s);
+      $('#staffDialog').showModal();
+      $('#sName').focus();
+    }
+
+    $('#staffForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        fullName: $('#sName').value.trim(),
+        position: $('#sPos').value.trim(),
+        group: $('#sGroup').value.trim(),
+        phone: $('#sPhone').value.trim(),
+        salary: toNum($('#sSalary').value),
+        lang: $('#sLang').value,
+        chatId: $('#sChat').value
+      };
+      try {
+        if (state.editStaff) await jsonPost('/api/staff/update', { id: state.editStaff, ...body });
+        else await jsonPost('/api/staff', body);
+        $('#staffDialog').close();
+        toast('Сотрудник сохранён.');
+        await loadStaff();
+      } catch (err) {
+        toast('Не удалось сохранить: ' + err.message, true);
+      }
+    });
+
+    async function deleteStaff() {
+      if (!state.editStaff || !confirm('Удалить сотрудника из списка? История отметок и зарплат останется в таблице.')) return;
+      try {
+        await jsonPost('/api/staff/delete', { id: state.editStaff });
+        $('#staffDialog').close();
+        toast('Сотрудник удалён.');
+        await loadStaff();
+      } catch (err) {
+        toast('Не удалось удалить: ' + err.message, true);
+      }
+    }
+
+    async function notifyStaff() {
+      try {
+        const r = await jsonPost('/api/staff/notify', { date: dateInput.value });
+        const lines = [`Опоздали или не пришли: ${r.total}`, `Отправлено: ${r.sent}`];
+        if (r.already) lines.push(`Уже получили раньше: ${r.already}`);
+        if (r.noContact) lines.push(`Нет Telegram и телефона: ${r.noContact}`);
+        if (r.failed) lines.push(`Не доставлено: ${r.failed}`);
+        toast(lines.join('\n'), r.failed > 0 && r.sent === 0);
+      } catch (err) {
+        toast('Не удалось отправить: ' + err.message, true);
+      }
+    }
+
+    async function announceStaff() {
+      const text = $('#annText').value.trim();
+      if (!text) return toast('Введите текст объявления.', true);
+      try {
+        const r = await jsonPost('/api/staff/announce', { text, group: $('#annGroup').value });
+        const lines = [`Объявление получили: ${r.sent} из ${r.total}`];
+        if (r.noContact) lines.push(`Нет Telegram и телефона: ${r.noContact}`);
+        if (r.failed) lines.push(`Не доставлено: ${r.failed}`);
+        toast(lines.join('\n'), r.sent === 0);
+        if (r.sent > 0) $('#annText').value = '';
+      } catch (err) {
+        toast('Не удалось отправить: ' + err.message, true);
+      }
+    }
+
     /* ── Вкладки и события ── */
     function switchTab(tab) {
       state.tab = tab;
-      ['attendance', 'groups', 'receipts', 'broadcast', 'announcements', 'add'].forEach((t) => {
+      ['attendance', 'groups', 'receipts', 'staff', 'broadcast', 'add'].forEach((t) => {
         $('#view-' + t).classList.toggle('hidden', t !== tab);
         document.querySelector(`.tab[data-tab="${t}"]`).setAttribute('aria-selected', String(t === tab));
       });
@@ -893,13 +958,18 @@
         case 'att': return setAttendance(d.id, d.status);
         case 'send': return sendAttendance();
         case 'reload': return loadData();
-        case 'exportCsv': return exportToCsv();
         case 'pay': return openPayDialog(d.id);
         case 'unpay': if (confirm('Снять отметку об оплате?')) savePayment(d.id, 'unpaid'); return;
         case 'review': return reviewReceiptAction(d.id, d.action);
         case 'broadcast': return sendBroadcast();
-        case 'sendAnnouncement': return sendAnnouncement();
         case 'payCancel': return $('#payDialog').close();
+        case 'st': return setStaffStatus(d.id, d.status);
+        case 'stAdd': return openStaffDialog(null);
+        case 'stEdit': return openStaffDialog(d.id);
+        case 'stCancel': return $('#staffDialog').close();
+        case 'stDel': return deleteStaff();
+        case 'stNotify': return notifyStaff();
+        case 'stAnnounce': return announceStaff();
       }
     });
 
@@ -914,11 +984,8 @@
       savePayment(c.ID, 'paid', toNum($('#payGarden').value), toNum($('#payTransport').value));
     });
 
-    $('#searchInput').addEventListener('input', renderGroups);
     $('#groupFilter').addEventListener('change', renderGroups);
     $('#paymentFilter').addEventListener('change', renderGroups);
-    $('#sortFilter').addEventListener('change', renderGroups);
-    $('#annGroup').addEventListener('change', updateAnnPreview);
     dateInput.addEventListener('change', loadData);
     monthInput.addEventListener('change', loadData);
 

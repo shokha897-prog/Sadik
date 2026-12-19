@@ -27,7 +27,11 @@ const REQUIRED_SHEETS = {
   Users: ['ChatID', 'Name', 'Role', 'Group', 'Username'],
   Templates: ['Key', 'RU', 'UZ', 'UpdatedAt'],
   Log: ['Key', 'Time'],
-  Receipts: ['ID', 'Date', 'Month', 'ChildID', 'FullName', 'Group', 'ParentChatId', 'FileId', 'FileType', 'Status', 'ReviewedBy', 'ReviewedAt']
+  Receipts: ['ID', 'Date', 'Month', 'ChildID', 'FullName', 'Group', 'ParentChatId', 'FileId', 'FileType', 'Status', 'ReviewedBy', 'ReviewedAt'],
+  // Сотрудники: карточки, перекличка и расчёт зарплаты с удержаниями
+  Staff: ['ID', 'FullName', 'Position', 'Group', 'Phone', 'ChatID', 'MonthlySalary', 'Lang'],
+  StaffAttendance: ['Date', 'StaffID', 'FullName', 'Status', 'MarkedBy', 'Timestamp'],
+  Salary: ['Month', 'StaffID', 'FullName', 'BaseSalary', 'AbsentDays', 'LateCount', 'Deduction', 'NetSalary', 'UpdatedAt']
 };
 
 // Колонки, которые нужно дописать в уже существующие листы (если таких заголовков ещё нет).
