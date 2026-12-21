@@ -266,7 +266,7 @@ app.post('/api/payments', async (req, res) => {
 
     const { changed } = await setPayment(child, targetMonth, status, amount, markedBy || 'Сайт');
     if (status === 'paid' && changed) {
-      notifyParentPayment(child, targetMonth).catch(e => console.error('Notify payment error:', e.message));
+      // Отключено: notifyParentPayment(child, targetMonth).catch(e => console.error('Notify payment error:', e.message));
     }
     res.json({ success: true });
   } catch (err) {

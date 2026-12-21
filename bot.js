@@ -190,9 +190,10 @@ async function runSchedule() {
   const day = now.getUTCDate(), hour = now.getUTCHours();
   const date = getTodayStr(), month = getCurrentMonthStr();
   // 5-го и 10-го в 10:00–20:00: СМС-напоминание должникам (текст из шаблона payment_reminder)
-  if ((day === 5 || day === 10) && hour >= 10 && hour < 20) {
-    await once(`remind_${date}`, () => broadcastToDebtors({ month }));
-  }
+  // Авторассылка должникам отключена — отправка только по кнопке
+  // if ((day === 5 || day === 10) && hour >= 10 && hour < 20) {
+  //   await once(`remind_${date}`, () => broadcastToDebtors({ month }));
+  // }
   // Вечерний отчёт администратору в Telegram (18:00, кроме воскресенья)
   if (hour >= 18 && now.getUTCDay() !== 0) {
     await once(`report_${date}`, async () => {
@@ -253,7 +254,7 @@ async function reviewReceipt(id, approve, reviewer) {
 
   if (approve) {
     await setPayment(child, r.Month, 'paid', null, reviewer);
-    await safeSendToParent(child, await renderFor(child, 'payment_received', { month: r.Month }));
+    // Отключено: await safeSendToParent(child, await renderFor(child, 'payment_received', { month: r.Month }));
   } else {
     await safeSendToParent(child, await renderFor(child, 'receipt_rejected', { month: r.Month }));
   }
@@ -587,7 +588,7 @@ function initBot() {
         const nextStatus = existing && existing.Status === 'paid' ? 'unpaid' : 'paid';
         await setPayment(child, month, nextStatus, null, nameOf(query.from));
         if (nextStatus === 'paid') {
-          await notifyParentPayment(child, month);
+          // Отключено: await notifyParentPayment(child, month);
           await notifyAdmins(`💳 ${nameOf(query.from)} отметил оплату: ${child.FullName} (${child.Group}), ${month}.`, chatId).catch(() => {});
         }
         return sendPaymentList(chatId, group, query.message.message_id);
