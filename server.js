@@ -226,10 +226,10 @@ app.post('/api/attendance', async (req, res) => {
     } else {
       await updateRow('Attendance', existing._rowIndex, row);
     }
-    // Автоматическая отправка только если ребёнок не пришёл (absent)
-    if (status === 'absent') {
-      scheduleNotify(child.ID, targetDate);
-    }
+    // Автоотправка отключена:
+    // if (status === 'absent') {
+    //   scheduleNotify(child.ID, targetDate);
+    // }
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

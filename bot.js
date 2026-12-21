@@ -525,14 +525,14 @@ function initBot() {
         const existing = attendance.find(a => a.Date === today && a.ChildID === childId);
         const marker = nameOf(query.from);
 
-        // Записываем отметку; родителям СМС уйдёт через минуту или по кнопке «Отправить родителям».
+        // Записываем отметку; родителям СМС уйдёт ТОЛЬКО по кнопке «Отправить родителям».
         if (!existing) {
           await appendRow('Attendance', [today, child.ID, child.FullName, child.Group, 'present', marker, new Date().toISOString()]);
         } else {
           const nextStatus = existing.Status === 'present' ? 'absent' : 'present';
           await updateRow('Attendance', existing._rowIndex, [today, child.ID, child.FullName, child.Group, nextStatus, marker, new Date().toISOString()]);
         }
-        scheduleNotify(child.ID, today);
+        // Автоотправка отключена: scheduleNotify(child.ID, today);
         return sendAttendanceList(chatId, group, query.message.message_id);
       }
 
@@ -835,7 +835,7 @@ async function sendAttendanceList(chatId, group, messageId = null) {
   const text =
     `📋 Перекличка — ${group} (${today})\n` +
     `Нажимайте на ребёнка, чтобы сменить статус (✅ Был / ❌ Нет).\n` +
-    `Родители детей, которых нет (❌), получат СМС через минуту после отметки.\n\n` +
+    `Родители детей, которых нет (❌), получат СМС после нажатия кнопки «Отправить родителям».\n\n` +
     `✅ ${present}   ❌ ${absent}   ⬜ ${children.length - present - absent}`;
   if (messageId) {
     return bot.editMessageText(text, {
